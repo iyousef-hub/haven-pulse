@@ -24,6 +24,8 @@ const S = {
   chat: LS.get('chat', []),
   po: LS.get('po', false)
 };
+if (!BK[S.brand] && S.brand !== 'all') S.brand = 'all';            // old saved brand (e.g. removed restaurants)
+S.dec = Object.fromEntries(Object.entries(S.dec || {}).filter(([k]) => DECISIONS.some((d) => d.id === k)));
 const save = () => { LS.set('brand', S.brand); LS.set('dec', S.dec); LS.set('set', S.set); LS.set('chat', S.chat.slice(-40)); LS.set('po', S.po); };
 const pending = () => DECISIONS.filter((d) => !S.dec[d.id]);
 
@@ -627,7 +629,11 @@ function route() {
   document.title = `${r[1]} · Haven Pulse`;
   navHTML();
   if (map && cur !== 'rivals') { map.remove(); map = null; }
-  view.innerHTML = V[cur](arg);
+  try { view.innerHTML = V[cur](arg); }
+  catch (err) {
+    console.error(err);
+    view.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px"><h2>صار خطأ بسيط في هذي الصفحة</h2><p class="sm mute" style="margin-top:8px">نرجّع التطبيق لوضعه الأول ونكمل.</p><button class="btn" style="margin-top:16px" data-reset>إعادة تشغيل التطبيق</button></div>`;
+  }
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   if (cur === 'ask') drawMsgs();
   scrollTo({ top: 0 });
