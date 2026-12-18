@@ -284,3 +284,5 @@ details[open] summary::before{transform:rotate(-90deg)}
 .who{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 4px;border:1px solid var(--line);border-radius:99px;background:var(--card);font-size:13.5px;line-height:1.2}
 .who small{display:block;color:var(--mute);font-size:11.5px}
 :root[data-theme=dark] .who .lav{background:var(--cu)!important;color:var(--cu-ink)}
+.en{direction:ltr;unicode-bidi:isolate;display:inline-block;letter-spacing:.1px}
+p.en,div.en{display:block;text-align:right}
