@@ -127,5 +127,5 @@
     { k: 'hr', n: 'نماذج الموارد البشرية', d: 'الإنذارات والعهد', st: 'on', note: 'شغال (Google Apps Script)' }
   ];
 
-  window.HP = { BRANDS, DATES: dates, dayNames, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION: '0.3.5', SANAD_URL: 'https://iyousef-hub.github.io/sanad-warehouse/', OWNER: { name: 'سند', kunya: 'أبو تميم' } };
+  window.HP = { BRANDS, DATES: dates, dayNames, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION: '0.3.6', SANAD_URL: 'https://iyousef-hub.github.io/sanad-warehouse/', OWNER: { name: 'سند', kunya: 'أبو تميم' } };
 })();

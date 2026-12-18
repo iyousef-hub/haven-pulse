@@ -200,9 +200,9 @@ V.home = () => {
   const kpi = (l, v, d, spk, cls = '') => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="row between"><div class="d ${cls}">${d}</div>${spk || ''}</div></div>`;
   const ch = [0, 1, 2].map((i) => sum(bs, (b) => b.channels[i] * b.s) / s);
   return `
-  <div class="hello"><div><p class="mute">${hi} يا ${OWNER.kunya} 👋</p><h1>${S.brand === 'all' ? 'هذا وضع قاف وكينزو أمس' : `وضع ${BK[S.brand].n} أمس`}</h1></div>
+  <div class="hello"><div><p class="mute">${hi} 👋</p><h1>${S.brand === 'all' ? 'الوضع كالتالي يبوتميم' : `وضع ${BK[S.brand].n} أمس يبوتميم`}</h1></div>
     <a class="btn cu" href="#brief">${I('sun')} افتح الموجز (${n0(pend.length)} قرارات)</a></div>
-  ${LS.get('letterSeen', false) ? '' : letter(`يا سند، هذه نسخة تجريبية من «نبض هافن» (Haven Pulse) سويتها لقاف وكينزو. <b>كل الأرقام اللي تشوفها هنا تجريبية</b> للعرض بس، ما عدا تقييمات المنافسين فهي حقيقية من قوقل ماب. عشان تصير أرقامكم الحقيقية، شوف صفحة <a href="#setup"><b>وش نحتاج للتشغيل</b></a>.`, true)}
+  ${LS.get('letterSeen', false) ? '' : letter(`الوضع كالتالي يبوتميم: هذه نسخة تجريبية من «نبض هافن» (Haven Pulse) سويتها لقاف وكينزو. <b>كل الأرقام اللي تشوفها هنا تجريبية</b> للعرض بس، ما عدا تقييمات المنافسين فهي حقيقية من قوقل ماب. عشان تصير أرقامكم الحقيقية، شوف صفحة <a href="#setup"><b>وش نحتاج للتشغيل</b></a>.`, true)}
   <div class="grid g5">
     ${kpi('المبيعات', sar(s), `${pct(s, p) >= 0 ? '▲' : '▼'} ${n(Math.abs(pct(s, p)))}٪ عن نفس اليوم الأسبوع الماضي`, spark(tot14, 'var(--cu)'), pct(s, p) >= 0 ? 'up' : 'down')}
     ${kpi('الطلبات', n0(o), `متوسط الفاتورة ${n0(s / o)} ر.س`, '')}
@@ -250,7 +250,8 @@ V.brief = () => {
   </div>
   <div><div class="card"><div class="hd"><h3>نفس الموجز على واتساب</h3><span class="pill">معاينة</span></div>
     <div class="phone"><div class="scr"><div class="wh"><img src="assets/icons/icon-192.png" alt=""><div>نبض هافن<small>حساب أعمال</small></div></div>
-      <div class="msgs"><div class="m">صباح الخير يا سند ☕
+      <div class="msgs"><div class="m">صباح الخير يبوتميم ☕
+الوضع كالتالي:
 أمس: ${n0(sum(BRANDS, (b) => b.s))} ر.س مبيعات (${n(pct(sum(BRANDS, (b) => b.s), sum(BRANDS, (b) => b.p)))}٪)
 الهدر: ${n0(sum(BRANDS, (b) => b.w))} ر.س
 
@@ -409,7 +410,7 @@ V.ask = () => `<div class="hello"><div><p class="mute">اسأل بالعامية
 function drawMsgs() {
   const log = $('#log'); if (!log) return;
   const ai = (t) => `<div class="bub ai"><div class="who"><img src="assets/icons/logo.svg" alt="">نبض هافن</div>${esc(t)}</div>`;
-  log.innerHTML = (S.chat.length ? '' : ai(`هلا ${OWNER.kunya}. أنا وكيل هافن.`+' أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء من جرد سند. وش تبي تعرف؟')) +
+  log.innerHTML = (S.chat.length ? '' : ai(`هلا يبوتميم. أنا وكيل هافن.`+' أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء من جرد سند. وش تبي تعرف؟')) +
     S.chat.map(([w, t]) => w === 'me' ? `<div class="bub me">${esc(t)}</div>` : ai(t)).join('');
   log.scrollTop = log.scrollHeight;
 }
@@ -553,7 +554,7 @@ V.setup = () => {
   const mx = Math.max(...P0.filter((p) => p.n !== 'ضغط عالي').map((p) => p.was));
   return `<div class="hello"><div><p class="mute">من يوسف إلى سند</p><h1>وش نحتاج للتشغيل</h1><p class="mute sm en">What we need to go live</p></div>
     <span class="pill y">كل الأرقام في التطبيق الحين تجريبية</span></div>
-  ${letter('يا سند، هذا كل ما نحتاجه حتى يصبح الوكيل حقيقيًا ويشتغل على أرقام قاف وكينزو الفعلية. رتّبتها بالترتيب اللي نبدأ فيه، وتحت كل وحدة: كيف نربطها، ووش أحتاج منك. علّم على كل شي تخلصه. <br><span class="en mute xs">Everything we need to make the agent real, in the order we will do it.</span>')}
+  ${letter('الوضع كالتالي يبوتميم: هذا كل ما نحتاجه حتى يصبح الوكيل حقيقيًا ويشتغل على أرقام قاف وكينزو الفعلية. رتّبتها بالترتيب اللي نبدأ فيه، وتحت كل وحدة: كيف نربطها، ووش أحتاج منك. علّم على كل شي تخلصه. <br><span class="en mute xs">Everything we need to make the agent real, in the order we will do it.</span>')}
   <div class="card start"><div class="row between wrap"><div><h3>جاهزيتنا · <span class="en mute xs">Readiness</span></h3><p class="mute sm">علّم على كل شي تخلصه، وينحفظ في جهازك</p></div><b class="num" style="font-size:22px">${n0(ok)} / ${n0(all.length)}</b></div>
     <div class="bar" style="height:10px;margin-top:10px"><i style="width:${ok / all.length * 100}%;background:var(--good)"></i></div>
     <div class="row wrap" style="gap:8px;margin-top:12px"><span class="pill g">✓ النموذج التجريبي</span><span class="pill g">✓ الرابط على قيت هب</span><span class="pill g">✓ نماذج الموارد البشرية</span><span class="pill g">✓ تطبيق سند</span>${INTEG.map((x) => `<span class="pill ${ST[x.now[0]][0]}">${x.t}: ${x.now[1]}</span>`).join('')}</div></div>
