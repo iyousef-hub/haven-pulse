@@ -58,7 +58,9 @@ const P = {
   key: 'M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7zm1.5 1.5h.01',
   server: 'M4 4h16v6H4zm0 10h16v6H4zM8 7h.01M8 17h.01',
   wa: 'M4 20l1.3-3.9A8 8 0 1 1 8 19zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z',
-  bolt: 'M13 3 4 14h7l-1 7 9-11h-7z'
+  bolt: 'M13 3 4 14h7l-1 7 9-11h-7z',
+  lock: 'M6 11h12v10H6zm2 0V8a4 4 0 0 1 8 0v3',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-6 10v-1a6 6 0 0 1 12 0v1m2-10a3 3 0 1 0 0-6m3 16v-1a5 5 0 0 0-3-4.6'
 };
 const I = (k, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[k]}"/></svg>`;
 
@@ -74,6 +76,7 @@ const R = [
   ['reviews', 'صوت الزبون', 'star', 'السوق'],
   ['ask', 'اسأل الوكيل', 'chat', 'الوكيل'],
   ['report', 'التقرير الأسبوعي', 'doc', 'الوكيل'],
+  ['access', 'الصلاحيات والمستودع', 'lock', 'النظام'],
   ['settings', 'الإعدادات والربط', 'gear', 'النظام'],
   ['how', 'كيف يشتغل والتكلفة', 'layers', 'النظام']
 ];
@@ -210,6 +213,7 @@ V.home = () => {
     ${kpi('الهدر', sar(w), `${n(wp)}٪ من المبيعات · الحد ${n0(S.set.wasteLimit)}٪`, '', wp > S.set.wasteLimit ? 'down' : 'up')}
     ${kpi('تقييم قوقل', `${n(rate)}<small> / ٥</small>`, `${n0(sum(bs, (b) => RIV[b.k].c))} مراجعة`, '', '')}
   </div>
+  <div style="margin-top:16px">${sanadCard(false)}</div>
   <div class="grid g3" style="margin-top:16px">
     <div class="card span2"><div class="hd"><div><h3>المبيعات آخر ١٤ يوم</h3><p class="mute sm">${S.brand === 'all' ? 'كل المطاعم، مكدّسة حسب المطعم' : BK[S.brand].n}</p></div>
       <div class="legend">${bs.map((b) => `<span><i class="sw" style="background:${b.c}"></i>${b.n}</span>`).join('')}</div></div>
@@ -597,7 +601,7 @@ V.sanad = () => {
   setTimeout(checkSanad, 0);
   return `<div class="sanadhead"><img src="assets/brands/sanad-icon-192.png" alt=""><div class="grow"><h2>مستودع سند</h2><p class="xs mute">مستودع قاف · مستودع كينزو · مطبخ كينزو</p></div>
     <a class="btn ghost sm" href="${SANAD_URL}" target="_blank" rel="noopener">${I('ext')}<span class="hide-s">افتحه في صفحة لحاله</span></a></div>
-  <div id="sanadbox" class="sanadbox"><iframe src="${SANAD_URL}" title="مستودع سند" allow="camera; clipboard-write" loading="eager"></iframe></div>`;
+  <div id="sanadbox" class="sanadbox"><iframe src="${SANAD_URL}?owner=1#home" title="مستودع سند" allow="camera; clipboard-write" loading="eager"></iframe></div>`;
 };
 async function checkSanad() {
   const box = $('#sanadbox'); if (!box) return;
@@ -610,6 +614,121 @@ async function checkSanad() {
     <a class="btn" style="margin-top:16px" href="https://github.com/iyousef-hub/sanad-warehouse/settings/pages" target="_blank" rel="noopener">${I('ext')}إعدادات Pages لسند</a></div>`;
 }
 
+
+/* ---------- access control + warehouse (Sanad) settings ----------
+   Stored in this browser (same site as Sanad, so Sanad reads the same settings).
+   Until the server is set up this is a device lock, not server security. */
+const ACC_DEF = { lock: false, users: [
+  { id: 'owner', name: 'أبوتميم', role: 'المالك', brands: 'all', dash: true, pinHash: '' },
+  { id: 'abudaham', name: 'أبو داحم', role: 'المدير التشغيلي لقاف', brands: 'qaf', dash: true, pinHash: '' },
+  { id: 'kenzo', name: 'مشرف كينزو', role: 'كينزو', brands: 'kenzo', dash: false, pinHash: '' },
+  { id: 'yousef', name: 'يوسف', role: 'بناء الوكيل وتشغيله', brands: 'all', dash: true, pinHash: '' },
+  { id: 'keeper', name: 'محمد سلمان', role: 'أمين المستودع', brands: 'kenzo', dash: false, pinHash: '' }
+] };
+const rawGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const rawSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+const ACC = () => { const a = rawGet('haven-access', null); return a && a.users ? a : JSON.parse(JSON.stringify(ACC_DEF)); };
+const KP_DEF = { name: 'محمد سلمان', role: 'أمين المستودع', wh: 'kenzo',
+  perms: { receive: 1, issue: 1, waste: 1, count: 1, transfer: 1, adjust: 0, edit: 0, costs: 0, approve: 0 }, whs: { qaf: 1, kenzo: 1, kitchen: 1 } };
+const KP = () => { const c = rawGet('sanad-keeper', {}) || {}; return { ...KP_DEF, ...c, perms: { ...KP_DEF.perms, ...(c.perms || {}) }, whs: { ...KP_DEF.whs, ...(c.whs || {}) } }; };
+const PERMS = [['receive', 'استلام بضاعة', 'Receive'], ['issue', 'صرف للمطبخ', 'Issue'], ['waste', 'تسجيل هدر', 'Waste'], ['count', 'الجرد', 'Count'], ['transfer', 'تحويل بين المستودعات', 'Transfer'], ['adjust', 'تصحيح الكمية يدويًا', 'Adjust'], ['edit', 'إضافة وتعديل الأصناف', 'Edit items'], ['costs', 'يشوف التكاليف والأسعار', 'See costs'], ['approve', 'يعتمد الجرد بنفسه', 'Approve counts']];
+const SWH = { qaf: ['مستودع قاف', '#A0602E'], kenzo: ['مستودع كينزو', '#1E9A8A'], kitchen: ['مطبخ كينزو', '#B3261E'] };
+async function pinHash(pin) {
+  const d = new TextEncoder().encode('haven-pulse:' + pin);
+  if (window.crypto && crypto.subtle) { const h = await crypto.subtle.digest('SHA-256', d); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+  let x = 5381; for (const b of d) x = ((x * 33) ^ b) >>> 0; return 'djb2-' + x.toString(16);
+}
+const SESSION = () => { try { return sessionStorage.getItem('hp.user') || ''; } catch (e) { return ''; } };
+const me = () => ACC().users.find((u) => u.id === SESSION()) || null;
+
+/* Sanad data on this device (Sanad keeps it in this browser until the server sync is built) */
+function sanadData() {
+  const st = rawGet('sanad-db-v1', null); if (!st) return null;
+  const items = [], moves = [], counts = [];
+  for (const [k, v] of Object.entries(st)) {
+    if (k.startsWith('items/')) items.push({ ...v, id: k.slice(6) });
+    else if (k.startsWith('moves/')) moves.push(v);
+    else if (k.startsWith('counts/')) counts.push({ ...v, id: k.slice(7) });
+  }
+  moves.sort((a, b) => (b.at || 0) - (a.at || 0)); counts.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+  return { items, moves, counts };
+}
+const MVT = { receive: ['استلام', 'g'], issue: ['صرف', 'y'], waste: ['هدر', 'r'], count: ['فرق جرد', 'y'], adjust: ['تصحيح', 'y'], transfer_in: ['تحويل وارد', 'g'], transfer_out: ['تحويل صادر', 'y'] };
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'الحين' : m < 60 ? `قبل ${n0(m)} دقيقة` : m < 1440 ? `قبل ${n0(m / 60)} ساعة` : new Date(t).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short' }); };
+function sanadCard(full) {
+  const d = sanadData(), kp = KP();
+  const head = `<div class="hd"><div class="row" style="gap:10px"><img src="assets/brands/sanad-icon-192.png" alt="" style="width:36px;height:36px;border-radius:10px"><div><h3>مستجدات المستودع</h3><p class="mute xs">من مستودع سند · أمين المستودع: ${esc(kp.name)}</p></div></div><a class="btn ghost sm" href="#sanad">ادخل سند</a></div>`;
+  if (!d || !d.items.length) return `<div class="card">${head}<div class="empty sm">ما فيه بيانات من سند على هذا الجهاز بعد. افتح سند مرة من هنا، وبعد ربط السيرفر توصل تحديثات جوال ${esc(kp.name)} هنا مباشرة.</div></div>`;
+  const on = d.items.filter((i) => kp.whs[i.wh] !== 0 && kp.whs[i.wh] !== false);
+  const ken = on.filter((i) => i.wh === 'kenzo'), unc = ken.filter((i) => i.uncounted).length;
+  const low = on.filter((i) => !i.uncounted && i.kind !== 'asset' && (+i.qty || 0) < (+i.min || 0)).length;
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const today = d.moves.filter((m) => m.at >= t0.getTime());
+  const review = d.counts.filter((c) => c.status === 'review');
+  const openC = d.counts.filter((c) => c.status === 'open');
+  const list = d.moves.slice(0, full ? 20 : 6);
+  return `<div class="card">${head}
+    <div class="grid g4" style="gap:10px;margin-bottom:12px">
+      <div class="mini"><span class="mute xs">أول جرد كينزو</span><b class="num">${n0(ken.length - unc)} <small class="mute" style="font-size:13px;font-weight:500">من ${n0(ken.length)}</small></b><div class="bar" style="height:6px;margin-top:6px"><i style="width:${ken.length ? (ken.length - unc) / ken.length * 100 : 0}%;background:var(--good)"></i></div></div>
+      <div class="mini"><span class="mute xs">حركات اليوم</span><b class="num">${n0(today.length)}</b></div>
+      <div class="mini"><span class="mute xs">تحت الحد</span><b class="num ${low ? 'down' : ''}">${n0(low)}</b></div>
+      <div class="mini"><span class="mute xs">جرد بانتظار اعتمادك</span><b class="num ${review.length ? 'warnc' : ''}">${n0(review.length)}</b></div>
+    </div>
+    ${review.map((c) => `<a class="note" href="#sanad" style="text-decoration:none;background:var(--warn2)"><i class="dt" style="background:var(--warn)"></i><div><b class="sm">${esc(c.byName || 'أمين المستودع')} رفع جرد ${esc((SWH[c.wh] || [c.wh])[0])} لاعتمادك</b><div class="xs mute">${ago(c.sentAt || c.startedAt)} · ادخل سند واعتمده</div></div></a>`).join('')}
+    ${openC.length ? `<p class="xs mute" style="margin:6px 0">فيه ${n0(openC.length)} جرد مفتوح الحين.</p>` : ''}
+    ${list.length ? list.map((m) => { const t = MVT[m.type] || [m.type, 'y']; return `<div class="mvl"><span class="pill ${t[1]}">${t[0]}</span><div class="grow"><b class="sm">${esc(m.name || '')}</b> <span class="sm num">${m.qty > 0 ? '+' : ''}${n(m.qty)} ${esc(m.unit || '')}</span><div class="xs mute">${esc((SWH[m.wh] || [m.wh])[0])}${m.byName ? ' · ' + esc(m.byName) : ''}${m.note ? ' · ' + esc(m.note) : ''}</div></div><span class="xs mute">${ago(m.at)}</span></div>`; }).join('') : '<div class="empty sm">ما فيه حركات بعد.</div>'}
+    <p class="xs mute" style="margin-top:10px">المستجدات تقرأ من سند على هذا الجهاز. بعد ربط السيرفر تجيك من كل الأجهزة.</p></div>`;
+}
+
+V.access = () => {
+  const a = ACC(), kp = KP(), cur = me();
+  if (a.lock && cur && cur.id !== 'owner') return `<div class="card" style="text-align:center;padding:36px"><h2>هذي الصفحة للمالك بس</h2><p class="mute sm" style="margin-top:8px">أبوتميم هو اللي يحدد الصلاحيات.</p></div>`;
+  const scope = { all: 'قاف وكينزو', qaf: 'قاف فقط', kenzo: 'كينزو فقط' };
+  return `<div class="hello"><div><p class="mute">أبوتميم يحدد مين يدخل، ومين أمين المستودع، ووش يقدر يسوي</p><h1>الصلاحيات والمستودع</h1><p class="mute sm en">Access, storekeeper and warehouses</p></div></div>
+  <div class="grid g2"><div class="stack">
+    <div class="card"><div class="hd"><div><h3>مين يشوف الداشبورد · <span class="en mute xs">Dashboard access</span></h3><p class="mute sm">كل شخص يدخل باسمه ورمز (PIN)، ويشوف المطعم اللي تحدده له</p></div></div>
+      <div class="setrow"><div class="grow"><b class="sm">قفل الداشبورد بالرمز</b><div class="xs mute">${a.lock ? 'مفعّل: ما يدخل إلا اللي تسمح له' : 'مطفي: أي أحد معه الرابط يشوف'}</div></div><label class="toggle"><input type="checkbox" data-acc-lock ${a.lock ? 'checked' : ''} aria-label="قفل الداشبورد"></label></div>
+      ${a.users.map((u) => `<div class="urow"><span class="lav" style="background:${u.id === 'owner' ? 'var(--brown)' : u.id === 'keeper' ? '#1C2333' : 'var(--cu)'}">${esc(u.name[0])}</span>
+        <div class="grow"><b class="sm">${esc(u.name)}</b><div class="xs mute">${esc(u.role)}${u.pinHash ? ' · عنده رمز ✓' : ' · <span class="down">ما عنده رمز</span>'}</div>
+          <div class="row wrap" style="gap:6px;margin-top:8px">
+            <select data-u-brands="${u.id}" ${u.id === 'owner' ? 'disabled' : ''} aria-label="المطاعم">${Object.entries(scope).map(([k, t]) => `<option value="${k}" ${u.brands === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <button class="btn ghost sm" data-u-pin="${u.id}">${u.pinHash ? 'غيّر الرمز' : 'حط رمز'}</button>
+            ${['owner', 'keeper'].includes(u.id) ? '' : `<button class="btn ghost sm" data-u-del="${u.id}" aria-label="حذف">${I('x')}</button>`}</div></div>
+        ${u.id === 'owner' ? '<span class="pill g">دايم</span>' : `<label class="toggle" title="يشوف الداشبورد"><input type="checkbox" data-u-dash="${u.id}" ${u.dash ? 'checked' : ''} aria-label="يشوف الداشبورد"></label>`}</div>`).join('')}
+      <form class="row" id="addUser" style="margin-top:12px;gap:8px"><input name="name" placeholder="اسم شخص جديد" required style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><input name="role" placeholder="وظيفته" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><button class="btn sm">إضافة</button></form>
+      ${a.lock && !a.users.find((u) => u.id === 'owner').pinHash ? '<p class="sm down" style="margin-top:10px">حط رمز لأبوتميم أول، عشان ما تنقفل برا.</p>' : ''}
+    </div>
+    <div class="card flat"><p class="xs mute">الحين القفل والصلاحيات محفوظة في هذا المتصفح، وسند يقرأها مباشرة لأنه على نفس الموقع. بعد تجهيز السيرفر تصير الصلاحيات على كل الأجهزة وبتسجيل دخول حقيقي.</p></div>
+  </div><div class="stack">
+    <div class="card"><div class="hd"><div><h3>أمين المستودع · <span class="en mute xs">Storekeeper</span></h3><p class="mute sm">اسمه يطلع في سند وفي كل حركة يسجلها</p></div><img src="assets/brands/sanad-icon-192.png" alt="" style="width:40px;height:40px;border-radius:11px"></div>
+      <div class="row wrap" style="gap:8px"><input id="kpName" value="${esc(kp.name)}" aria-label="اسم أمين المستودع" style="flex:2;min-width:160px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">
+        <select id="kpWh" aria-label="مستودعه" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${Object.entries(SWH).map(([k, [t]]) => `<option value="${k}" ${kp.wh === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <button class="btn sm" data-kp-save>حفظ</button></div>
+      <p class="xs mute" style="margin-top:8px">رابطه في جواله: <span class="en">iyousef-hub.github.io/sanad-warehouse/#keeper</span> <button class="btn ghost sm" data-copy-keeper>نسخ</button></p>
+      <h3 style="margin-top:16px">وش يقدر يسوي · <span class="en mute xs">Permissions</span></h3>
+      ${PERMS.map(([k, t, en]) => `<div class="setrow"><span class="grow sm">${t} <span class="en mute xs">${en}</span></span><label class="toggle"><input type="checkbox" data-kp-perm="${k}" ${kp.perms[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}
+      <p class="xs mute" style="margin-top:6px">إذا طفيت «يعتمد الجرد بنفسه»، يرفع الجرد لك وتعتمده أنت، وما تتغير الكميات إلا بعد موافقتك.</p></div>
+    <div class="card"><h3>لوحة المستودعات · <span class="en mute xs">Warehouses</span></h3><p class="mute sm" style="margin-bottom:6px">المستودعات اللي تطلع في سند</p>
+      ${Object.entries(SWH).map(([k, [t, c]]) => `<div class="setrow"><i class="sw" style="background:${c};width:12px;height:12px"></i><span class="grow sm">${t}</span><label class="toggle"><input type="checkbox" data-kp-wh="${k}" ${kp.whs[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}</div>
+  </div></div>
+  <div style="margin-top:16px">${sanadCard(true)}</div>`;
+};
+
+function lockScreen() {
+  const a = ACC(), users = a.users.filter((u) => u.dash && u.pinHash);
+  document.body.insertAdjacentHTML('beforeend', `<div class="lockscr" id="lock"><div class="lockbox"><img src="assets/icons/logo.svg" alt="" style="width:64px;height:64px;border-radius:16px"><h2 style="margin-top:12px">نبض هافن</h2><p class="mute sm">ادخل باسمك ورمزك</p>
+    <form id="lockf" style="display:grid;gap:10px;margin-top:16px;text-align:start"><select name="u" required>${users.map((u) => `<option value="${u.id}">${esc(u.name)} · ${esc(u.role)}</option>`).join('')}</select>
+    <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="الرمز (PIN)" required><button class="btn cu">دخول</button><p class="sm down" id="lockerr" style="min-height:1.4em;margin:0"></p></form></div></div>`);
+  $('#lockf').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, u = a.users.find((x) => x.id === f.u.value);
+    if (u && u.pinHash && (await pinHash(f.pin.value)) === u.pinHash) { try { sessionStorage.setItem('hp.user', u.id); } catch (er) { /* ignore */ } $('#lock').remove(); applyScope(); route(); }
+    else { $('#lockerr').textContent = 'الرمز غير صحيح'; f.pin.value = ''; f.pin.focus(); }
+  };
+  $('#lockf').pin.focus();
+}
+function applyScope() { const u = me(); if (u && u.brands !== 'all') { S.brand = u.brands; } }
+const scopeLocked = () => { const u = me(); return ACC().lock && u && u.brands !== 'all'; };
+
 /* =================================================================== router */
 const view = $('#view');
 let cur = '';
@@ -621,10 +740,12 @@ function navHTML() {
   $('#bottomnav').innerHTML = BOTTOM.map((k) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${k === 'sanad' ? '<img src="assets/brands/sanad-icon-192.png" alt="" style="width:24px;height:24px;border-radius:7px">' : I(RK[k][2])}<span>${{ home: 'اليوم', brief: 'الموجز', sanad: 'سند', ask: 'الوكيل' }[k]}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('') +
     `<button data-more ${BOTTOM.includes(cur) ? '' : 'aria-current="page"'}>${I('more')}<span>المزيد</span></button>`;
   $('#brandseg').innerHTML = BRANDS.length ? `<button data-brand="all" aria-pressed="${S.brand === 'all'}">كل المطاعم</button>` + BRANDS.map((b) => `<button data-brand="${b.k}" aria-pressed="${S.brand === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('') : '';
+  { const w = $('.who'); const u = me(); if (w) { w.innerHTML = `<span class="lav" style="width:34px;height:34px;background:var(--brown)">${esc((u ? u.name : 'أبوتميم')[0])}</span><div><b>${esc(u ? u.name : 'أبوتميم')}</b><small>${esc(u ? u.role : 'المالك')}${ACC().lock ? ' · خروج' : ''}</small></div>`; w.onclick = () => { if (!ACC().lock) return; try { sessionStorage.removeItem('hp.user'); } catch (e) { /* ignore */ } location.reload(); }; w.style.cursor = ACC().lock ? 'pointer' : 'default'; } }
   $('#bellBtn').innerHTML = I('bell') + (pc ? `<span class="badge">${n0(pc)}</span>` : '');
   $('#themeBtn').innerHTML = I(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
 }
 function route() {
+  if (ACC().lock && !me()) { if (!$('#lock')) lockScreen(); return; }
   const [k, arg] = location.hash.slice(1).split('/');
   cur = RK[k] ? k : 'home';
   const r = RK[cur];
@@ -647,13 +768,17 @@ const rerender = () => { const y = scrollY; route(); scrollTo({ top: y }); };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button,[data-more]'); if (!t) return;
   const d = t.dataset;
-  if (d.brand) { S.brand = d.brand; save(); rerender(); return; }
+  if (d.brand) { if (scopeLocked()) return toast('صلاحيتك على ' + BK[S.brand].n + ' بس'); S.brand = d.brand; save(); rerender(); return; }
   if (d.bpick) { location.hash = 'branches/' + d.bpick; return; }
   if (d.mb) { mb = d.mb; rerender(); return; }
   if (d.rb) { location.hash = 'rivals/' + d.rb; return; }
   if (d.ok || d.no || d.later) { const id = d.ok || d.no || d.later; S.dec[id] = d.ok ? 'ok' : d.no ? 'no' : 'later'; save(); rerender(); toast(d.ok ? 'اعتمدته. الوكيل يجهّز الإجراء ويرسله للمشرف (تجريبي)' : d.no ? 'تم الرفض. الوكيل يتعلم من قرارك' : 'أجلته لموجز بكرة'); return; }
   if (d.okall !== undefined) { pending().filter((x) => S.brand === 'all' || x.b === S.brand).forEach((x) => (S.dec[x.id] = 'ok')); save(); rerender(); toast('اعتمدت كل القرارات'); return; }
   if (d.undo) { delete S.dec[d.undo]; save(); rerender(); return; }
+  if (d.uPin) { const pin = prompt('اكتب رمز من ٤ أرقام أو أكثر'); if (!pin) return; if (!/^\d{4,8}$/.test(pin)) return toast('الرمز لازم ٤ إلى ٨ أرقام'); pinHash(pin).then((h) => { const a = ACC(); a.users.find((u) => u.id === d.uPin).pinHash = h; rawSet('haven-access', a); rerender(); toast('انحفظ الرمز'); }); return; }
+  if (d.uDel) { const a = ACC(); a.users = a.users.filter((u) => u.id !== d.uDel); rawSet('haven-access', a); rerender(); return; }
+  if (d.kpSave !== undefined) { const k = KP(); k.name = ($('#kpName').value || '').trim() || KP_DEF.name; k.wh = $('#kpWh').value; rawSet('sanad-keeper', k); const a = ACC(); const ku = a.users.find((u) => u.id === 'keeper'); if (ku) ku.name = k.name; rawSet('haven-access', a); rerender(); toast('انحفظ. سند يطلع اسم ' + k.name); return; }
+  if (d.copyKeeper !== undefined) { navigator.clipboard?.writeText(SANAD_URL + '#keeper').then(() => toast('انسخ الرابط')).catch(() => toast(SANAD_URL + '#keeper')); return; }
   if (d.letterclose !== undefined) { LS.set('letterSeen', true); rerender(); return; }
   if (d.sendtest !== undefined) { toast('في النسخة الحقيقية توصلك على واتساب خلال ثواني'); return; }
   if (d.q) { if (d.go) { location.hash = 'ask'; setTimeout(() => ask(d.q), 50); } else ask(d.q); return; }
@@ -668,7 +793,7 @@ document.addEventListener('click', (e) => {
 });
 $('#themeBtn').addEventListener('click', () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); rerender(); });
 $('#bellBtn').addEventListener('click', openBell);
-view.addEventListener('submit', (e) => { e.preventDefault(); const i = $('#qin'); ask(i.value); i.value = ''; i.focus(); });
+view.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'addUser') { const f = e.target, a = ACC(); a.users.push({ id: 'u' + Date.now().toString(36), name: f.name.value.trim(), role: f.role.value.trim() || 'موظف', brands: 'all', dash: false, pinHash: '' }); rawSet('haven-access', a); rerender(); return; } const i = $('#qin'); ask(i.value); i.value = ''; i.focus(); });
 view.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.set === 'fcTarget') { S.set.fcTarget = +t.value; $('#fcv').textContent = n0(t.value) + '٪'; save(); }
@@ -678,6 +803,11 @@ view.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.set === 'brief') { S.set.brief = t.value; save(); toast('الموجز يوصلك الساعة ' + t.value); }
   if (t.dataset.set === 'people') { S.set.people = +t.value; save(); }
+  if (t.dataset.accLock !== undefined) { const a = ACC(); const own = a.users.find((u) => u.id === 'owner'); if (t.checked && !own.pinHash) { t.checked = false; return toast('حط رمز لأبوتميم أول'); } a.lock = t.checked; rawSet('haven-access', a); if (a.lock) { try { sessionStorage.setItem('hp.user', 'owner'); } catch (er) { /* ignore */ } } rerender(); toast(a.lock ? 'انقفل الداشبورد بالرمز' : 'انفتح القفل'); return; }
+  if (t.dataset.uDash) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uDash).dash = t.checked; rawSet('haven-access', a); rerender(); return; }
+  if (t.dataset.uBrands) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uBrands).brands = t.value; rawSet('haven-access', a); return; }
+  if (t.dataset.kpPerm) { const k = KP(); k.perms[t.dataset.kpPerm] = t.checked ? 1 : 0; rawSet('sanad-keeper', k); toast('انحفظ في سند'); return; }
+  if (t.dataset.kpWh) { const k = KP(); k.whs[t.dataset.kpWh] = t.checked ? 1 : 0; if (!Object.values(k.whs).some(Boolean)) { t.checked = true; return toast('لازم مستودع واحد على الأقل'); } rawSet('sanad-keeper', k); toast('انحفظ في سند'); return; }
   if (t.dataset.need) { const d = done(); d[t.dataset.need] = t.checked ? 1 : 0; LS.set('need', d); rerender(); return; }
   if (t.dataset.rule) { S.set.rules[t.dataset.rule] = t.checked; save(); toast(t.checked ? 'صار يحتاج موافقتك' : 'تنبيه: الوكيل بيسوي هذا بدون ما يسألك (تجريبي)'); }
 });
@@ -708,6 +838,6 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPro
 addEventListener('hashchange', () => { closeOverlay(); route(); });
 document.addEventListener('click', (e) => { if (e.target.closest('#ov [data-brand]')) closeOverlay(); });
 $('#ver').textContent = 'الإصدار ' + VERSION + ' · تجريبي';
-route();
+if (ACC().lock && !me()) { lockScreen(); } else { applyScope(); route(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
