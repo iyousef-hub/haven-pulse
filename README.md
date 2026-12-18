@@ -53,7 +53,7 @@ HTML و CSS و JavaScript بدون build. البيانات في `assets/data.js`
 
 ## الفريق
 
-- **سند (أبو تميم)**، المالك، Haven Hospitality Est. · admin@havensat.com
+- **أبو تميم**، المالك، Haven Hospitality Est. · admin@havensat.com
 - **أبو داحم (عبدالرحمن سالم الغامدي)**، المدير التشغيلي لقاف · Qaf Operations Manager
 - **يوسف الغامدي**، بناء الوكيل وتشغيله
 
