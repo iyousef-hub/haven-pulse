@@ -1,7 +1,7 @@
 /* Haven Pulse — app shell, views and charts (vanilla JS, no build step). */
 (() => {
 'use strict';
-const { BRANDS, DATES, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION } = window.HP;
+const { BRANDS, DATES, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION, SANAD_URL, OWNER } = window.HP;
 const BK = Object.fromEntries(BRANDS.map((b) => [b.k, b]));
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,7 +20,7 @@ const LS = {
 const S = {
   brand: LS.get('brand', 'all'),
   dec: LS.get('dec', {}),             // id -> 'ok' | 'no' | 'later'
-  set: Object.assign({ fcTarget: 32, wasteLimit: 5, brief: '06:00', rules: { orders: true, prices: true, staff: true, guests: true }, people: 6 }, LS.get('set', {})),
+  set: Object.assign({ fcTarget: 32, wasteLimit: 5, brief: '06:00', rules: { orders: true, prices: true, staff: true, guests: true }, people: 3 }, LS.get('set', {})),
   chat: LS.get('chat', []),
   po: LS.get('po', false)
 };
@@ -49,12 +49,20 @@ const P = {
   send: 'M4 12 20 4l-6 16-3-7z',
   print: 'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   cart: 'M3 4h2l2.5 11h11L21 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
-  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zm0 0v14m6-12v14'
+  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zm0 0v14m6-12v14',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
+  box: 'M3 8l9-5 9 5v8l-9 5-9-5zm0 0 9 5 9-5M12 13v8',
+  ext: 'M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  key: 'M15 7a4 4 0 1 1-3.9 4.9L4 19v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7zm1.5 1.5h.01',
+  server: 'M4 4h16v6H4zm0 10h16v6H4zM8 7h.01M8 17h.01',
+  wa: 'M4 20l1.3-3.9A8 8 0 1 1 8 19zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z',
+  bolt: 'M13 3 4 14h7l-1 7 9-11h-7z'
 };
 const I = (k, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[k]}"/></svg>`;
 
 /* ---------- routes ---------- */
 const R = [
+  ['setup', 'وش نحتاج للتشغيل', 'list', 'البداية'],
   ['home', 'لوحة اليوم', 'home', 'اليوم'],
   ['brief', 'الموجز الصباحي', 'sun', 'اليوم'],
   ['branches', 'الفروع', 'store', 'التشغيل'],
@@ -67,8 +75,8 @@ const R = [
   ['settings', 'الإعدادات والربط', 'gear', 'النظام'],
   ['how', 'كيف يشتغل والتكلفة', 'layers', 'النظام']
 ];
-const RK = Object.fromEntries(R.map((r) => [r[0], r]));
-const BOTTOM = ['home', 'brief', 'rivals', 'ask'];
+const RK = Object.fromEntries([...R, ['sanad', 'مستودع سند', 'box', '']].map((r) => [r[0], r]));
+const BOTTOM = ['home', 'brief', 'sanad', 'ask'];
 
 /* ---------- small UI helpers ---------- */
 let toastT;
@@ -166,6 +174,13 @@ const daysLeft = (st) => st.l / st.use;
 const stockState = (st) => { const d = daysLeft(st); return d <= st.lead + 1 ? 'r' : d <= st.lead + 3 ? 'y' : 'g'; };
 const fmtDays = (d) => d < 1 ? 'أقل من يوم' : d < 2 ? 'يوم' : d < 3 ? 'يومين' : d < 11 ? `${n0(d)} أيام` : `${n0(d)} يوم`;
 
+const letter = (html, closable) => `<div class="letter"><div class="lav">ي</div><div class="grow"><div class="lh"><b>من يوسف</b><span class="xs mute">إلى ${OWNER.name} (${OWNER.kunya})</span></div><p class="sm">${html}</p></div>${closable ? `<button class="ibtn" data-letterclose aria-label="إخفاء">${I('x')}</button>` : ''}</div>`;
+const TEAM = [
+  { n: 'سند', r: 'المالك · أبو تميم', c: '#3B2A20', i: 'س' },
+  { n: 'عبدالرحمن سالم الغامدي', r: 'المدير التشغيلي لقاف', c: '#8A5A34', i: 'ع' },
+  { n: 'مشرف كينزو', r: 'كينزو', c: '#C0392B', i: 'ك' },
+  { n: 'يوسف الغامدي', r: 'بناء الوكيل وتشغيله', c: '#C07A2C', i: 'ي' }
+];
 /* =================================================================== VIEWS */
 const V = {};
 
@@ -182,8 +197,9 @@ V.home = () => {
   const kpi = (l, v, d, spk, cls = '') => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="row between"><div class="d ${cls}">${d}</div>${spk || ''}</div></div>`;
   const ch = [0, 1, 2].map((i) => sum(bs, (b) => b.channels[i] * b.s) / s);
   return `
-  <div class="hello"><div><p class="mute">${hi} يا أبو تميم 👋</p><h1>${S.brand === 'all' ? 'هذا وضع مطاعمك أمس' : `وضع ${BK[S.brand].n} أمس`}</h1></div>
+  <div class="hello"><div><p class="mute">${hi} يا ${OWNER.name} · ${OWNER.kunya} 👋</p><h1>${S.brand === 'all' ? 'هذا وضع قاف وكينزو أمس' : `وضع ${BK[S.brand].n} أمس`}</h1></div>
     <a class="btn cu" href="#brief">${I('sun')} افتح الموجز (${n0(pend.length)} قرارات)</a></div>
+  ${LS.get('letterSeen', false) ? '' : letter(`هذي نسخة تجريبية من «نبض هافن» سويتها لقاف وكينزو. <b>كل الأرقام اللي تشوفها هنا تجريبية</b> للعرض بس، ما عدا تقييمات المنافسين فهي حقيقية من قوقل ماب. عشان تصير أرقامكم الحقيقية، شوف صفحة <a href="#setup"><b>وش نحتاج للتشغيل</b></a>.`, true)}
   <div class="grid g5">
     ${kpi('المبيعات', sar(s), `${pct(s, p) >= 0 ? '▲' : '▼'} ${n(Math.abs(pct(s, p)))}٪ عن نفس اليوم الأسبوع الماضي`, spark(tot14, 'var(--cu)'), pct(s, p) >= 0 ? 'up' : 'down')}
     ${kpi('الطلبات', n0(o), `متوسط الفاتورة ${n0(s / o)} ر.س`, '')}
@@ -203,8 +219,8 @@ V.home = () => {
     </div>
   </div>
   <h2 style="margin:22px 0 12px">المطاعم</h2>
-  <div class="grid g4 bgrid">${BRANDS.map((b) => { const d = pct(b.s, b.p), wpp = b.w / b.s * 100; return `
-    <a class="card bcard" href="#branches/${b.k}" style="--bc:${b.c}"><div class="t">${lg(b)}<div class="grow"><h3>${b.n}</h3><p class="xs mute">${b.t} · ${b.area}</p></div>${spark(b.series, b.c, 70, 28)}</div>
+  <div class="grid g2 bgrid">${BRANDS.map((b) => { const d = pct(b.s, b.p), wpp = b.w / b.s * 100; return `
+    <a class="card bcard" href="#branches/${b.k}" style="--bc:${b.c}"><div class="t">${lg(b)}<div class="grow"><h3>${b.n}</h3><p class="xs mute">${b.t} · ${b.area}${b.k === 'qaf' ? ' · المدير التشغيلي: عبدالرحمن' : ''}</p></div>${spark(b.series, b.c, 70, 28)}</div>
       <dl><div><dt>المبيعات</dt><dd class="num">${n0(b.s)} ر.س</dd></div><div><dt>عن الأسبوع الماضي</dt><dd class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${n(Math.abs(d))}٪</dd></div>
       <div><dt>تكلفة الطعام</dt><dd class="${b.fc > S.set.fcTarget ? 'down' : ''}">${n0(b.fc)}٪</dd></div><div><dt>الهدر</dt><dd class="${wpp > S.set.wasteLimit ? 'down' : ''}">${n(wpp)}٪</dd></div></dl></a>`; }).join('')}</div>`;
 };
@@ -231,7 +247,7 @@ V.brief = () => {
   </div>
   <div><div class="card"><div class="hd"><h3>نفس الموجز على واتساب</h3><span class="pill">معاينة</span></div>
     <div class="phone"><div class="scr"><div class="wh"><img src="assets/icons/icon-192.png" alt=""><div>نبض هافن<small>حساب أعمال</small></div></div>
-      <div class="msgs"><div class="m">صباح الخير أبو تميم ☕
+      <div class="msgs"><div class="m">صباح الخير يا ${OWNER.name} (${OWNER.kunya}) ☕
 أمس: ${n0(sum(BRANDS, (b) => b.s))} ر.س مبيعات (${n(pct(sum(BRANDS, (b) => b.s), sum(BRANDS, (b) => b.p)))}٪)
 الهدر: ${n0(sum(BRANDS, (b) => b.w))} ر.س
 
@@ -262,7 +278,7 @@ V.branches = (arg) => {
   const items = MENU[k].slice().sort((a, c) => c[1] * c[3] - a[1] * a[3]);
   const heatC = (v) => `color-mix(in srgb, ${b.c} ${Math.round(v * 100)}%, var(--card2))`;
   const hrs = [...Array(16)].map((_, i) => 8 + i);
-  return `<div class="hello"><div class="row">${lg(b, 52)}<div><p class="mute">${b.t} · ${b.area} · الطائف</p><h1>${b.n}</h1></div></div>
+  return `<div class="hello"><div class="row">${lg(b, 52)}<div><p class="mute">${b.t} · ${b.area} · الطائف${b.k === 'qaf' ? ' · المدير التشغيلي: عبدالرحمن سالم الغامدي' : ''}</p><h1>${b.n}</h1></div></div>
     ${brandPick(k, 'bpick', false)}</div>
   <div class="grid g4">
     <div class="card kpi"><div class="l">المبيعات أمس</div><div class="v num">${sar(b.s)}</div><div class="d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${n(Math.abs(d))}٪ عن الأسبوع الماضي</div></div>
@@ -384,13 +400,13 @@ V.reviews = () => {
 };
 
 V.ask = () => `<div class="hello"><div><p class="mute">اسأل بالعامية عن أي مطعم، والوكيل يرد من بياناتكم</p><h1>اسأل الوكيل</h1></div>${S.chat.length ? '<button class="btn ghost sm" data-clearchat>محادثة جديدة</button>' : ''}</div>
-  <div class="card chat"><div class="chips">${['ليش أزور نازل؟', 'وش أكثر صنف يخسرني؟', 'جهز طلبات الشراء', 'قارن قاف بالمنافسين', 'كيف نوفر في هدر كينزو؟', 'وش وضع سولو والاشتراكات؟', 'كم يكلف الوكيل؟'].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join('')}</div>
+  <div class="card chat"><div class="chips">${['وش نحتاج عشان نبدأ؟', 'وش طلع في جرد سند؟', 'وش أكثر صنف يخسرني؟', 'جهز طلبات الشراء', 'قارن قاف بالمنافسين', 'كيف نوفر في هدر كينزو؟', 'كم يكلف الوكيل؟'].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join('')}</div>
     <div class="log" id="log" aria-live="polite"></div>
     <form class="composer" id="askf"><input id="qin" placeholder="اكتب سؤالك… مثلًا: كم بعنا أمس في كينزو؟" autocomplete="off" aria-label="سؤالك"><button class="btn cu" aria-label="أرسل">${I('send')}</button></form></div>`;
 function drawMsgs() {
   const log = $('#log'); if (!log) return;
   const ai = (t) => `<div class="bub ai"><div class="who"><img src="assets/icons/logo.svg" alt="">نبض هافن</div>${esc(t)}</div>`;
-  log.innerHTML = (S.chat.length ? '' : ai('هلا أبو تميم. أنا وكيل هافن. أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء. وش تبي تعرف؟')) +
+  log.innerHTML = (S.chat.length ? '' : ai(`هلا ${OWNER.name}، هلا ${OWNER.kunya}. أنا وكيل هافن.`+' أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء من جرد سند. وش تبي تعرف؟')) +
     S.chat.map(([w, t]) => w === 'me' ? `<div class="bub me">${esc(t)}</div>` : ai(t)).join('');
   log.scrollTop = log.scrollHeight;
 }
@@ -398,7 +414,7 @@ function answer(q) {
   const hit = ANS.find(([re]) => re.test(q)); if (hit) return hit[1];
   const b = BRANDS.find((x) => q.includes(x.n) || q.includes(x.n.split(' ')[0]));
   if (b) return `${b.n} أمس: ${n0(b.s)} ر.س مبيعات من ${n0(b.o)} طلب (${n(pct(b.s, b.p))}٪ عن الأسبوع الماضي).\nتكلفة الطعام ${n0(b.fc)}٪، والهدر ${n0(b.w)} ر.س (${n(b.w / b.s * 100)}٪).\nتقييم قوقل ${n(RIV[b.k].r)} من ${n0(RIV[b.k].c)} مراجعة.`;
-  return 'في النسخة التجريبية أجاوب من أسئلة جاهزة. جرّب: «ليش أزور نازل؟» أو «جهز طلبات الشراء».\nبعد ربط Claude وفودكس أجاوب أي سؤال من أرقامكم الحقيقية، وأوضح من وين جبت كل رقم.';
+  return 'في النسخة التجريبية أجاوب من أسئلة جاهزة. جرّب: «وش طلع في جرد سند؟» أو «جهز طلبات الشراء».\nبعد ربط Claude وفودكس أجاوب أي سؤال من أرقامكم الحقيقية، وأوضح من وين جبت كل رقم.';
 }
 function ask(q) {
   q = (q || '').trim(); if (!q) return;
@@ -416,12 +432,12 @@ V.report = () => {
     <div class="grid g4"><div><div class="mute sm">المبيعات</div><b style="font-size:22px" class="num">${n0(s)} ر.س</b><div class="sm ${s >= p ? 'up' : 'down'}">${s >= p ? '▲' : '▼'} ${n(Math.abs(pct(s, p)))}٪</div></div>
       <div><div class="mute sm">الهدر التقديري</div><b style="font-size:22px" class="num">${n0(w)} ر.س</b><div class="sm mute">${n(w / s * 100)}٪ من المبيعات</div></div>
       <div><div class="mute sm">قرارات اعتمدتها</div><b style="font-size:22px" class="num">${n0(ok.length)} من ${n0(DECISIONS.length)}</b><div class="sm up">توفير ${n0(sum(ok, (d) => d.save))} ر.س/شهر</div></div>
-      <div><div class="mute sm">متوسط التقييم</div><b style="font-size:22px" class="num">${n(sum(BRANDS, (b) => RIV[b.k].r * RIV[b.k].c) / sum(BRANDS, (b) => RIV[b.k].c))} ★</b><div class="sm mute">٤ مطاعم</div></div></div>
+      <div><div class="mute sm">متوسط التقييم</div><b style="font-size:22px" class="num">${n(sum(BRANDS, (b) => RIV[b.k].r * RIV[b.k].c) / sum(BRANDS, (b) => RIV[b.k].c))} ★</b><div class="sm mute">قاف وكينزو</div></div></div>
     <hr><h3>المبيعات حسب المطعم</h3>${lineChart(BRANDS.map((b) => ({ name: b.n, color: b.c, values: b.series })), DATES.map(dshort), { h: 200 })}
     <div class="legend" style="margin-top:6px">${BRANDS.map((b) => `<span><i class="sw" style="background:${b.c}"></i>${b.n}</span>`).join('')}</div>
     <hr><div class="grid g2"><div><h3>أهم ٣ أشياء صارت</h3><ol class="sm" style="padding-inline-start:20px;margin:8px 0 0">
-      <li>كينزو تجاوز حد الهدر ٥ أيام متتالية، وسببه الأرز المطبوخ آخر الليل.</li><li>أزور نزل في طلبات التوصيل المسائية، والمنافسين يضغطون بكومبو أرخص.</li><li>سولو حافظ على أعلى تقييم في السوق (٤٫٨).</li></ol></div>
-      <div><h3>أولويات الأسبوع الجاي</h3><ol class="sm" style="padding-inline-start:20px;margin:8px 0 0"><li>تطبيق جدول الطبخ الجديد في كينزو وقياس الهدر يوميًا.</li><li>تجربة كومبو مسائي في أزور لمدة أسبوعين.</li><li>تسعير «سبانش لاتيه بارد» في قاف.</li></ol></div></div>
+      <li>كينزو تجاوز حد الهدر ٥ أيام متتالية، وسببه الأرز المطبوخ آخر الليل.</li><li>جرد سند طلع فرق في مستودع كينزو (أرز وصويا)، غالبًا صرف ما انسجل.</li><li>قاف عليه ٣ مراجعات جديدة عن طول الطابور مساء الجمعة.</li></ol></div>
+      <div><h3>أولويات الأسبوع الجاي</h3><ol class="sm" style="padding-inline-start:20px;margin:8px 0 0"><li>تطبيق جدول الطبخ الجديد في كينزو وقياس الهدر يوميًا.</li><li>تسجيل كل صرف للمطبخ في سند لحظتها.</li><li>تسعير «سبانش لاتيه بارد» في قاف.</li></ol></div></div>
     <hr><h3>المنافسون</h3><p class="sm" style="margin-top:6px">${BRANDS.map((b) => `${b.n}: ${n(RIV[b.k].r)} مقابل أعلى منافس ${n(Math.max(...RIV[b.k].L.map((r) => r[3])))}`).join(' · ')}</p>
     <p class="xs mute" style="margin-top:16px">أُعد هذا التقرير آليًا بواسطة نبض هافن. أرقام التشغيل تجريبية، وبيانات المنافسين من قوقل ماب.</p></div></div>`;
 };
@@ -434,9 +450,11 @@ V.settings = () => {
     <div class="card"><h3>أهدافك</h3><p class="mute sm">الألوان الحمراء والخضراء في كل الصفحات تتبع هذي الأرقام</p>
       <div class="field" style="margin-top:14px"><label for="fc">هدف تكلفة الطعام: <b id="fcv">${n0(S.set.fcTarget)}٪</b></label><input id="fc" type="range" min="20" max="40" value="${S.set.fcTarget}" data-set="fcTarget"></div>
       <div class="field" style="margin-top:14px"><label for="wl">حد الهدر المقبول: <b id="wlv">${n0(S.set.wasteLimit)}٪</b></label><input id="wl" type="range" min="2" max="8" step="0.5" value="${S.set.wasteLimit}" data-set="wasteLimit"></div></div>
+    <div class="card"><h3>الفريق</h3><p class="mute sm">مين يوصله الموجز ومين يعتمد</p>
+      ${TEAM.map((m) => `<div class="setrow"><span class="lav" style="background:${m.c}">${m.i}</span><div class="grow"><b class="sm">${m.n}</b><div class="xs mute">${m.r}</div></div></div>`).join('')}</div>
     <div class="card"><h3>الموجز الصباحي</h3>
       <div class="setrow"><div class="grow"><b class="sm">وقت الإرسال</b><div class="xs mute">على واتساب</div></div><select id="bt" data-set="brief" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${['05:30', '06:00', '06:30', '07:00', '08:00'].map((t) => `<option ${t === S.set.brief ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="setrow"><div class="grow"><b class="sm">يوصل لكم</b><div class="xs mute">أنت + مشرفي الفروع</div></div><select data-set="people" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${[1, 3, 6, 8].map((p) => `<option value="${p}" ${p == S.set.people ? 'selected' : ''}>${n0(p)} أشخاص</option>`).join('')}</select></div></div>
+      <div class="setrow"><div class="grow"><b class="sm">يوصل لكم</b><div class="xs mute">سند + عبدالرحمن (قاف) + مشرف كينزو</div></div><select data-set="people" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${[1, 3, 6, 8].map((p) => `<option value="${p}" ${p == S.set.people ? 'selected' : ''}>${n0(p)} أشخاص</option>`).join('')}</select></div></div>
     <div class="card"><h3>حدود الوكيل</h3><p class="mute sm">في البداية كل شيء يحتاج موافقتك. الوكيل ما يدفع ولا يطلب ولا ينشر بنفسه.</p>
       ${rules.map(([k, t]) => `<div class="setrow"><span class="grow sm">${t}</span><label class="toggle"><input type="checkbox" data-rule="${k}" ${S.set.rules[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}</div>
   </div><div class="stack">
@@ -455,21 +473,137 @@ V.how = () => {
   return `<div class="hello"><div><p class="mute">خمس طبقات بسيطة، والتكلفة من قوائم الأسعار الرسمية (ديسمبر ٢٠٢٦)</p><h1>كيف يشتغل الوكيل</h1></div></div>
   <div class="card"><img src="assets/framework.png" alt="مخطط طبقات نبض هافن الخمس" style="width:100%;border-radius:12px;display:block"></div>
   <div class="grid g2" style="margin-top:16px"><div class="card"><h3>الطبقات الخمس</h3><ol class="layers sm" style="padding-inline-start:20px;margin:10px 0 0">
-    <li><b>يجمع:</b> فودكس (مبيعات ومخزون ووصفات)، قوقل ماب (تقييمات)، شيت أسعار المنافسين، نماذج الموارد البشرية، وخبرتك.</li>
+    <li><b>يجمع:</b> فودكس (مبيعات ووصفات)، مستودع سند (الاستلام والجرد والصرف)، قوقل ماب (تقييمات)، شيت أسعار المنافسين، نماذج الموارد البشرية، وخبرة سند.</li>
     <li><b>ينظف ويخزن:</b> يوحد أسماء الأصناف، يربط كل صنف بتكلفة وصفته، ويحفظ التاريخ.</li>
     <li><b>يفكر:</b> Claude بثلاث أحجام: Haiku للمهام البسيطة، Sonnet للموجز والأسئلة، Opus للتقرير الأسبوعي. والحسابات البسيطة كود عادي.</li>
-    <li><b>يقرر:</b> كل ملاحظة تصير بطاقة قرار مرتبة حسب الفلوس اللي توفرها، وأنت تعتمد أو ترفض.</li>
+    <li><b>يقرر:</b> كل ملاحظة تصير بطاقة قرار مرتبة حسب الفلوس اللي توفرها، وسند يعتمد أو يرفض.</li>
     <li><b>يبلّغ وينفذ:</b> موجز ٦ الصبح، تنبيهات عاجلة، تقرير كل أحد، ولوحة على الجوال والآيباد.</li></ol></div>
     <div class="card"><h3>المراحل</h3><div class="tl" style="margin-top:12px">
       <div class="st now"><b class="sm">١ · الأسبوع ١–٢</b><p class="xs mute">أول تقارير حقيقية من ملفات فودكس: الهدر وتكلفة الأصناف ومقارنة الفروع</p></div>
       <div class="st"><b class="sm">٢ · الأسبوع ٣–٤</b><p class="xs mute">السيرفر، والموجز على واتساب، والاعتماد بالرد</p></div>
       <div class="st"><b class="sm">٣ · الشهر ٢</b><p class="xs mute">رصد المنافسين التلقائي وشيت أسعار المنافسين</p></div>
-      <div class="st"><b class="sm">٤ · الشهر ٣</b><p class="xs mute">ربط فودكس المباشر، طلبات الشراء، الحجوزات والكاميرات</p></div></div></div></div>
-  <div class="card" style="margin-top:16px"><div class="hd"><div><h3>تكلفة تشغيل الوكيل بالشهر</h3><p class="mute sm">ريال سعودي · 1 دولار = 3.75 ريال</p></div><div class="legend">${['Claude', 'قوقل', 'واتساب', 'السيرفر'].map((t, i) => `<span><i class="sw" style="background:${cols[i]}"></i>${t}</span>`).join('')}</div></div>
-    ${PLANS.map((p) => { const t = sum(p.v, (x) => x); return `<div style="margin-bottom:14px"><div class="row between sm"><span><b>${p.n}</b> <span class="mute xs">· ${p.s}</span> ${p.rec ? '<span class="pill g">ننصح فيها</span>' : ''}</span><b class="num">${n0(t)} ر.س</b></div>
-      <div class="bar" style="height:14px;margin-top:6px;display:flex;background:var(--card2)">${p.v.map((v, i) => `<i style="width:${v / mx * 100}%;background:${cols[i]};border-radius:0" data-tip="${['Claude', 'قوقل', 'واتساب', 'السيرفر'][i]}: ${n0(v)} ر.س"></i>`).join('')}</div></div>`; }).join('')}
-    <p class="xs mute">الأسعار تتغير. نراجعها قبل كل مرحلة. التفاصيل في الورقة البحثية وملف التكلفة.</p></div>`;
+      <div class="st"><b class="sm">٤ · الشهر ٣</b><p class="xs mute">ربط فودكس المباشر، مزامنة سند، طلبات الشراء، الحجوزات والكاميرات</p></div></div></div></div>
+  <a class="card row" href="#setup" style="margin-top:16px;text-decoration:none;gap:14px"><span class="itile" style="background:var(--cu)">${I('list')}</span><div class="grow"><h3>وش نحتاج للتشغيل، والتكلفة</h3><p class="sm mute">الربط بفودكس وClaude وسند وواتساب، وكم بتكلف (≈ ١١٤–١٩٥ ريال بالشهر لقاف وكينزو)</p></div><span class="btn ghost sm">افتح</span></a>`;
 };
+
+
+/* ---------- setup: what we need to go live ---------- */
+const INTEG = [
+  { k: 'foodics', ic: 'store', c: '#5B3FD6', t: 'فودكس', why: 'منه نجيب المبيعات والأصناف والوصفات والتكاليف. بدونه كل الأرقام تجريبية.',
+    now: ['files', 'نبدأ بملفات تصدير'],
+    how: ['<b>الآن (بدون API):</b> من console.foodics.com صدّر آخر ٣ شهور لقاف وكينزو: مبيعات الأصناف، المخزون، حركات المخزون، الجرد، الوصفات والتكاليف. نرفعها ويطلع أول تقرير حقيقي.',
+      '<b>الربط المباشر:</b> نطلب من فودكس تفعيل الوصول للـ API لحسابكم ونعرف السعر.',
+      'نسجّل تطبيق في بوابة مطوري فودكس، ويعطينا رقم تعريف (Client ID) ورمز سري.',
+      'نجرب أول على حساب تجريبي (Sandbox) عشان ما نلمس بياناتكم الحقيقية.',
+      'سند بإيميل <b>مالك الحساب</b> يفتح رابط الموافقة وتضغط «Authorize». ولازم يكون المالك، غيره ما يقدر يفعّل.',
+      'السيرفر ياخذ رمز الدخول ويقرأ من واجهة فودكس v5: الطلبات والأصناف والمخزون، كل ساعة.'],
+    need: ['ملفات التصدير لآخر ٣ شهور', 'التأكد إن الوصفات مدخلة في فودكس', 'إيميل مالك حساب فودكس', 'سؤال فودكس عن سعر الـ API'],
+    cost: 'يحدده فريق مبيعات فودكس', time: 'الملفات: يوم · الـ API: ١–٣ أسابيع', who: 'سند + عبدالرحمن' },
+  { k: 'claude', ic: 'key', c: '#C07A2C', t: 'Claude API', why: 'عقل الوكيل: يقرأ الأرقام، يكتب الموجز، ويجاوب أسئلتك.',
+    now: ['off', 'غير متصل'],
+    how: ['سند يسجّل حساب للمؤسسة في console.anthropic.com بإيميل admin@havensat.com.',
+      'تشحن رصيد مسبق (يكفي تبدأ بـ ٢٠ دولار ≈ ٧٥ ريال).',
+      'تحط <b>سقف صرف شهري</b> من الإعدادات عشان ما تتعدى الميزانية أبدًا.',
+      'ينشئ مفتاح API ويكتبه <b>سند بنفسه</b> في إعدادات السيرفر. المفتاح ما ينرسل في أي محادثة.',
+      'الوكيل يستخدم Haiku للمهام البسيطة، Sonnet للموجز والأسئلة، Opus للتقرير الأسبوعي بس.'],
+    need: ['حساب Anthropic للمؤسسة', 'رصيد مبدئي', 'سقف صرف شهري'],
+    cost: '≈ ٤٩–١٣٠ ر.س/شهر', time: '٣٠ دقيقة', who: 'سند' },
+  { k: 'sanad', ic: 'box', c: '#1C2333', t: 'مستودع سند', why: 'سند يعرف الموجود فعلًا في مستودع قاف ومستودع كينزو ومطبخ كينزو. الوكيل يحتاجه عشان المخزون وطلبات الشراء والفروقات.',
+    now: ['files', 'التطبيق جاهز'], sanad: true,
+    how: ['سند الحين يحفظ بياناته في الجوال نفسه، فالوكيل ما يشوفها.',
+      'نضيف في السيرفر قاعدة بيانات صغيرة ونقطة استقبال لسند.',
+      'نحدّث سند: كل استلام وجرد وصرف ينرسل للسيرفر تلقائيًا إذا فيه نت، وينحفظ في الجوال إذا ما فيه لين يرجع النت.',
+      'كل جوال يدخل <b>رمز ربط</b> مرة وحدة، عشان ما يرسل لسيرفركم إلا أجهزتكم.',
+      'نطابق أسماء أصناف سند مع أصناف فودكس (مرة وحدة، والوكيل يقترح المطابقة).',
+      'الوكيل يحسب كم يكفي كل صنف، ويطلع الفروقات بين سند وفودكس، ويجهز طلبات الشراء من جرد سند.'],
+    need: ['تفعيل رابط سند في قيت هب (Pages)', 'قائمة الأجهزة اللي تستخدم سند', 'جرد أول كامل في سند'],
+    cost: 'بدون تكلفة إضافية (نفس السيرفر)', time: '٢–٣ أيام شغل', who: 'يوسف يبرمجه + سند وعبدالرحمن يجربون' },
+  { k: 'whatsapp', ic: 'wa', c: '#25D366', t: 'واتساب للأعمال', why: 'يوصلك الموجز ٦ الصبح، وتعتمد أو ترفض بالرد بدون ما تفتح أي تطبيق.',
+    now: ['off', 'غير متصل'],
+    how: ['رقم جوال <b>جديد</b> ما عليه واتساب (ما نقدر نستخدم رقمك الشخصي).',
+      'توثيق النشاط في مدير أعمال ميتا (Meta Business) بالسجل التجاري. ممكن ياخذ أيام، فنبدأ فيه من أول يوم.',
+      'تفعيل WhatsApp Cloud API وربط الرقم الجديد فيه.',
+      'نرسل قوالب الرسائل لميتا يعتمدونها (الموجز والتنبيهات = رسائل «خدمية»).',
+      'السيرفر يستقبل ردود سند (اعتمد ١، التفاصيل، بكرة) وينفذ بعد موافقته.'],
+    need: ['رقم جوال جديد', 'السجل التجاري لمؤسسة هافن', 'حساب Meta Business'],
+    cost: '≈ ٧–١١ ر.س/شهر', time: 'التوثيق: ٢–٧ أيام', who: 'سند' },
+  { k: 'server', ic: 'server', c: '#0069FF', t: 'السيرفر', why: 'المكان اللي يشتغل فيه الوكيل ٢٤ ساعة، وفيه قاعدة البيانات ومفاتيح الربط.',
+    now: ['off', 'ما انحجز'],
+    how: ['حساب DigitalOcean باسم المؤسسة.', 'سيرفر ٢ جيجا رام مع نسخ احتياطي تلقائي.', 'أجهز عليه الوكيل وقاعدة البيانات ونقطة استقبال سند وواتساب.', 'المفاتيح كلها تنكتب في إعدادات السيرفر، وسند بس اللي يشوفها.'],
+    need: ['حساب DigitalOcean', 'بطاقة الدفع (يدخلها سند بنفسه)'],
+    cost: '≈ ٢٧–٥٤ ر.س/شهر', time: 'ساعة', who: 'سند يفتح الحساب + يوسف يجهزه' },
+  { k: 'google', ic: 'map', c: '#4285F4', t: 'قوقل ماب', why: 'تحديث تقييمات قاف وكينزو ومنافسيهم تلقائيًا بدل اللقطة الثابتة.',
+    now: ['demo', 'لقطة ١٦ ديسمبر'],
+    how: ['مشروع في Google Cloud وتفعيل Places API.', 'مفتاح محصور على السيرفر بس.', 'نقرأ قاف وكينزو كل ٣ ساعات، و١١ منافس مرة باليوم.'],
+    need: ['حساب Google Cloud للمؤسسة'],
+    cost: '٠ ر.س (داخل ١٬٠٠٠ طلب مجاني بالشهر)', time: '٢٠ دقيقة', who: 'سند + يوسف' }
+];
+const ST = { on: ['g', 'شغال'], files: ['y', 'نصف جاهز'], demo: ['y', 'لقطة'], off: ['r', 'ما بدأ'] };
+const done = () => LS.get('need', {});
+V.setup = () => {
+  const d = done();
+  const all = INTEG.flatMap((x) => x.need.map((t, i) => x.k + i));
+  const ok = all.filter((id) => d[id]).length;
+  const P0 = PLANS;
+  const cols = ['#C07A2C', '#4285F4', '#25D366', '#7A6A5C'];
+  const mx = Math.max(...P0.filter((p) => p.n !== 'ضغط عالي').map((p) => p.was));
+  return `<div class="hello"><div><p class="mute">من يوسف إلى ${OWNER.name} (${OWNER.kunya})</p><h1>وش نحتاج للتشغيل</h1></div>
+    <span class="pill y">كل الأرقام في التطبيق الحين تجريبية</span></div>
+  ${letter('هذا كل اللي نحتاجه عشان يصير الوكيل حقيقي ويشتغل على أرقام قاف وكينزو الفعلية. رتبتها بالترتيب اللي نبدأ فيه، وتحت كل وحدة كيف نربطها ووش أحتاج منك. علّم على كل شي تخلصه.')}
+  <div class="card start"><div class="row between wrap"><div><h3>جاهزيتنا</h3><p class="mute sm">علّم على كل شي تخلصه، وينحفظ في جهازك</p></div><b class="num" style="font-size:22px">${n0(ok)} / ${n0(all.length)}</b></div>
+    <div class="bar" style="height:10px;margin-top:10px"><i style="width:${ok / all.length * 100}%;background:var(--good)"></i></div>
+    <div class="row wrap" style="gap:8px;margin-top:12px"><span class="pill g">✓ النموذج التجريبي</span><span class="pill g">✓ الرابط على قيت هب</span><span class="pill g">✓ نماذج الموارد البشرية</span><span class="pill g">✓ تطبيق سند</span>${INTEG.map((x) => `<span class="pill ${ST[x.now[0]][0]}">${x.t}: ${x.now[1]}</span>`).join('')}</div></div>
+  <div class="grid g2" style="margin-top:16px">${INTEG.map((x, xi) => `
+    <div class="card integ"><div class="row" style="align-items:flex-start"><span class="itile" style="background:${x.c}">${x.k === 'sanad' ? '<img src="assets/brands/sanad-icon-192.png" alt="">' : I(x.ic)}</span>
+      <div class="grow"><div class="row between wrap"><h3>${n0(xi + 1)}) ${x.t}</h3><span class="pill ${ST[x.now[0]][0]}">${x.now[1]}</span></div><p class="sm mute" style="margin-top:4px">${x.why}</p></div></div>
+      <details ${xi < 3 ? 'open' : ''}><summary>كيف نربطه</summary><ol class="sm steps">${x.how.map((h) => `<li>${h}</li>`).join('')}</ol></details>
+      <div class="need"><b class="xs mute">نحتاج منك</b>${x.need.map((t, i) => `<label class="chk"><input type="checkbox" data-need="${x.k + i}" ${d[x.k + i] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      <div class="meta3"><span>${I('bolt')}${x.cost}</span><span>${I('clock')}${x.time}</span><span>${I('check')}${x.who}</span></div>
+      ${x.sanad ? `<a class="btn sanadbtn" href="#sanad"><img src="assets/brands/sanad-icon-192.png" alt="">ادخل على مستودع سند</a>` : ''}
+    </div>`).join('')}</div>
+
+  <div class="card" style="margin-top:16px"><div class="hd"><div><h3>التكلفة: كم كانت، وكم بتصير</h3><p class="mute sm">ريال بالشهر · أسعار ديسمبر ٢٠٢٦ الرسمية · 1 دولار = 3.75 ريال</p></div><span class="pill g">نزلت ≈ ٤٠٪ بعد ما صارت قاف وكينزو بس</span></div>
+    <div class="scroll"><table><thead><tr><th>الخطة</th><th>قبل (٤ مطاعم)</th><th>الحين (قاف وكينزو)</th><th>الفرق</th><th style="width:34%"></th></tr></thead><tbody>
+    ${P0.map((p) => { const t = sum(p.v, (x) => x); return `<tr><td><b>${p.n}</b> ${p.rec ? '<span class="pill g">ننصح فيها</span>' : ''}<div class="xs mute">${p.s}</div></td><td class="num mute" style="text-decoration:line-through">${n0(p.was)}</td><td class="num"><b>${n0(t)}</b></td><td class="up num">−${n0(p.was - t)}</td>
+      <td>${p.n === 'ضغط عالي' ? '<span class="xs mute">حالة نادرة</span>' : `<div class="bar" style="height:12px;display:flex;background:var(--card2)">${p.v.map((v, i) => `<i style="width:${v / mx * 100}%;background:${cols[i]};border-radius:0" data-tip="${['Claude', 'قوقل', 'واتساب', 'السيرفر'][i]}: ${n0(v)} ر.س"></i>`).join('')}</div>`}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="legend" style="margin-top:10px">${['Claude', 'قوقل', 'واتساب', 'السيرفر'].map((t, i) => `<span><i class="sw" style="background:${cols[i]}"></i>${t}</span>`).join('')}</div>
+    <p class="sm" style="margin-top:12px"><b>ليش نزلت؟</b> صرنا نتابع ١٣ مكان بدل ٢٨ (قاف وكينزو و١١ منافس)، فطلبات قوقل صارت داخل الـ ١٬٠٠٠ المجانية، وبيانات كل موجز صارت أصغر فصار Claude أرخص، والموجز يروح لناس أقل.</p></div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3 class="down">متى ترتفع التكلفة</h3><ul class="sm lst">
+      <li><b>أسئلة كثيرة للوكيل</b> أو استخدام النموذج الكبير لكل شي. المحادثة أكبر بند في Claude.</li>
+      <li><b>فحص المنافسين كل ساعة</b>: نطلع فوق الـ ١٬٠٠٠ طلب المجاني، وكل ١٬٠٠٠ بعدها بـ ٢٥ دولار (≈ ٩٤ ريال).</li>
+      <li><b>رسائل تسويق للزبائن</b> على واتساب: الرسالة ≈ ٢٢ هللة، أغلى ٥ مرات من الرسالة الخدمية. وميتا رفعت أسعار السعودية ≈ ١٥٪ في أكتوبر ٢٠٢٦.</li>
+      <li><b>رجوع مطاعم أو فروع جديدة</b>: كل مطعم يزيد تقريبًا ٤٠–٧٠ ريال بالشهر.</li>
+      <li><b>الكاميرات</b>: تحتاج سيرفر أكبر (٤ جيجا ≈ ١٠٨ ريال).</li>
+      <li><b>رفع الأسعار من المزودين</b>: نراجعها قبل كل مرحلة.</li></ul></div>
+    <div class="card"><h3 class="up">متى تقل التكلفة</h3><ul class="sm lst">
+      <li><b>التخزين المؤقت</b>: المنيو والوصفات تنحسب بجزء بسيط من السعر لما تتكرر.</li>
+      <li><b>التقارير الليلية والأسبوعية كدفعات</b> بنص السعر.</li>
+      <li><b>النموذج الصغير (Haiku)</b> للمهام البسيطة، والحسابات العادية كود بدون ذكاء اصطناعي.</li>
+      <li><b>البقاء داخل المجاني</b>: ١٬٠٠٠ طلب قوقل بالشهر، وردودك على الموجز خلال ٢٤ ساعة مجانية.</li>
+      <li><b>الموجز لعدد أقل</b>: سند وعبدالرحمن بس بدل كل المشرفين.</li>
+      <li><b>الخطة ب</b> في أول شهرين (٥١ ريال)، ثم الخطة أ (١١٤ ريال) لما يثبت الموجز فايدته.</li></ul></div></div>
+  <div class="card flat" style="margin-top:16px"><h3>تكاليف مرة وحدة</h3><p class="sm" style="margin-top:6px">ربط فودكس بالـ API: يحدده فودكس · رقم جوال جديد لواتساب · توثيق ميتا: مجاني · بناء الربط مع سند: من شغلنا بدون رسوم</p>
+    <p class="xs mute" style="margin-top:8px">ملاحظة: الأسعار تتغير. نراجعها قبل كل مرحلة.</p></div>`;
+};
+
+V.sanad = () => {
+  setTimeout(checkSanad, 0);
+  return `<div class="sanadhead"><img src="assets/brands/sanad-icon-192.png" alt=""><div class="grow"><h2>مستودع سند</h2><p class="xs mute">مستودع قاف · مستودع كينزو · مطبخ كينزو</p></div>
+    <a class="btn ghost sm" href="${SANAD_URL}" target="_blank" rel="noopener">${I('ext')}<span class="hide-s">افتحه في صفحة لحاله</span></a></div>
+  <div id="sanadbox" class="sanadbox"><iframe src="${SANAD_URL}" title="مستودع سند" allow="camera; clipboard-write" loading="eager"></iframe></div>`;
+};
+async function checkSanad() {
+  const box = $('#sanadbox'); if (!box) return;
+  try {
+    const r = await fetch(SANAD_URL, { method: 'HEAD', cache: 'no-store' });
+    if (r.ok) return;
+  } catch (e) { if (location.protocol !== 'https:') return; }
+  box.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px"><img src="assets/brands/sanad-icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><h2 style="margin-top:14px">رابط سند مطفي الحين</h2>
+    <p class="sm mute" style="max-width:460px;margin:8px auto 0">التطبيق موجود في قيت هب، بس النشر (Pages) مطفي في مستودع sanad-warehouse. فعّله من Settings ← Pages ← Deploy from a branch ← main / root، وترجع هذي الصفحة تفتح سند هنا مباشرة.</p>
+    <a class="btn" style="margin-top:16px" href="https://github.com/iyousef-hub/sanad-warehouse/settings/pages" target="_blank" rel="noopener">${I('ext')}إعدادات Pages لسند</a></div>`;
+}
 
 /* =================================================================== router */
 const view = $('#view');
@@ -477,8 +611,9 @@ let cur = '';
 function navHTML() {
   const pc = pending().length;
   const groups = {}; R.forEach((r) => (groups[r[3]] = groups[r[3]] || []).push(r));
-  $('#sidenav').innerHTML = Object.entries(groups).map(([g, rs]) => `<div class="grp">${g}</div>` + rs.map(([k, t, ic]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${I(ic)}<span>${t}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('')).join('');
-  $('#bottomnav').innerHTML = BOTTOM.map((k) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${I(RK[k][2])}<span>${{ home: 'اليوم', brief: 'الموجز', rivals: 'المنافسون', ask: 'الوكيل' }[k]}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('') +
+  const sanadA = `<a href="#sanad" class="sanadlink" ${cur === 'sanad' ? 'aria-current="page"' : ''}><img src="assets/brands/sanad-icon-192.png" alt=""><span>مستودع سند</span><span class="xs" style="margin-inline-start:auto;opacity:.6">المستودعات</span></a>`;
+  $('#sidenav').innerHTML = Object.entries(groups).map(([g, rs]) => `<div class="grp">${g}</div>` + rs.map(([k, t, ic]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${I(ic)}<span>${t}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('') + (g === 'البداية' ? sanadA : '')).join('');
+  $('#bottomnav').innerHTML = BOTTOM.map((k) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${k === 'sanad' ? '<img src="assets/brands/sanad-icon-192.png" alt="" style="width:24px;height:24px;border-radius:7px">' : I(RK[k][2])}<span>${{ home: 'اليوم', brief: 'الموجز', sanad: 'سند', ask: 'الوكيل' }[k]}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('') +
     `<button data-more ${BOTTOM.includes(cur) ? '' : 'aria-current="page"'}>${I('more')}<span>المزيد</span></button>`;
   $('#brandseg').innerHTML = BRANDS.length ? `<button data-brand="all" aria-pressed="${S.brand === 'all'}">كل المطاعم</button>` + BRANDS.map((b) => `<button data-brand="${b.k}" aria-pressed="${S.brand === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('') : '';
   $('#bellBtn').innerHTML = I('bell') + (pc ? `<span class="badge">${n0(pc)}</span>` : '');
@@ -510,6 +645,7 @@ document.addEventListener('click', (e) => {
   if (d.ok || d.no || d.later) { const id = d.ok || d.no || d.later; S.dec[id] = d.ok ? 'ok' : d.no ? 'no' : 'later'; save(); rerender(); toast(d.ok ? 'اعتمدته. الوكيل يجهّز الإجراء ويرسله للمشرف (تجريبي)' : d.no ? 'تم الرفض. الوكيل يتعلم من قرارك' : 'أجلته لموجز بكرة'); return; }
   if (d.okall !== undefined) { pending().filter((x) => S.brand === 'all' || x.b === S.brand).forEach((x) => (S.dec[x.id] = 'ok')); save(); rerender(); toast('اعتمدت كل القرارات'); return; }
   if (d.undo) { delete S.dec[d.undo]; save(); rerender(); return; }
+  if (d.letterclose !== undefined) { LS.set('letterSeen', true); rerender(); return; }
   if (d.sendtest !== undefined) { toast('في النسخة الحقيقية توصلك على واتساب خلال ثواني'); return; }
   if (d.q) { if (d.go) { location.hash = 'ask'; setTimeout(() => ask(d.q), 50); } else ask(d.q); return; }
   if (d.clearchat !== undefined) { S.chat = []; save(); rerender(); return; }
@@ -519,7 +655,7 @@ document.addEventListener('click', (e) => {
   if (d.more !== undefined) { openMore(); return; }
   if (d.themeSet) { setTheme(d.themeSet); rerender(); return; }
   if (d.install !== undefined) { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } else toast('في الآيفون: زر المشاركة ← إضافة إلى الشاشة الرئيسية'); return; }
-  if (d.reset !== undefined) { ['dec', 'chat', 'set', 'po', 'brand'].forEach((k) => { try { localStorage.removeItem('hp.' + k); } catch (er) { /* ignore */ } }); location.hash = 'home'; location.reload(); return; }
+  if (d.reset !== undefined) { ['dec', 'chat', 'set', 'po', 'brand', 'need'].forEach((k) => { try { localStorage.removeItem('hp.' + k); } catch (er) { /* ignore */ } }); location.hash = 'home'; location.reload(); return; }
 });
 $('#themeBtn').addEventListener('click', () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); rerender(); });
 $('#bellBtn').addEventListener('click', openBell);
@@ -533,6 +669,7 @@ view.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.set === 'brief') { S.set.brief = t.value; save(); toast('الموجز يوصلك الساعة ' + t.value); }
   if (t.dataset.set === 'people') { S.set.people = +t.value; save(); }
+  if (t.dataset.need) { const d = done(); if (t.checked) d[t.dataset.need] = 1; else delete d[t.dataset.need]; LS.set('need', d); rerender(); return; }
   if (t.dataset.rule) { S.set.rules[t.dataset.rule] = t.checked; save(); toast(t.checked ? 'صار يحتاج موافقتك' : 'تنبيه: الوكيل بيسوي هذا بدون ما يسألك (تجريبي)'); }
 });
 function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('theme', t); try { localStorage.setItem('hp.theme', t); } catch (e) { /* ignore */ } document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#100C09' : '#3B2A20'; }
@@ -553,6 +690,7 @@ function openBell() {
 }
 function openMore() {
   overlay(`<div class="grab"></div><div class="seg" style="margin-bottom:10px">${`<button data-brand="all" aria-pressed="${S.brand === 'all'}">الكل</button>` + BRANDS.map((b) => `<button data-brand="${b.k}" aria-pressed="${S.brand === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('')}</div>
+    <a href="#sanad" data-close><img src="assets/brands/sanad-icon-192.png" alt="" style="width:24px;height:24px;border-radius:7px">مستودع سند · المستودعات</a>
     ${R.filter((r) => !BOTTOM.includes(r[0])).map(([k, t, ic]) => `<a href="#${k}" data-close>${I(ic)}${t}</a>`).join('')}`, 'sheet');
 }
 
