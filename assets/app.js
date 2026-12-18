@@ -619,15 +619,20 @@ async function checkSanad() {
    Stored in this browser (same site as Sanad, so Sanad reads the same settings).
    Until the server is set up this is a device lock, not server security. */
 const ACC_DEF = { lock: false, users: [
-  { id: 'owner', name: 'أبوتميم', role: 'المالك', brands: 'all', dash: true, pinHash: '' },
-  { id: 'abudaham', name: 'أبو داحم', role: 'المدير التشغيلي لقاف', brands: 'qaf', dash: true, pinHash: '' },
-  { id: 'kenzo', name: 'مشرف كينزو', role: 'كينزو', brands: 'kenzo', dash: false, pinHash: '' },
-  { id: 'yousef', name: 'يوسف', role: 'بناء الوكيل وتشغيله', brands: 'all', dash: true, pinHash: '' },
-  { id: 'keeper', name: 'محمد سلمان', role: 'أمين المستودع', brands: 'kenzo', dash: false, pinHash: '' }
+  { id: 'owner', name: 'أبوتميم', role: 'المالك', brands: 'all', dash: true, approve: true, pinHash: '' },
+  { id: 'abudaham', name: 'أبو داحم', role: 'المدير التشغيلي لقاف', brands: 'qaf', dash: true, approve: true, pinHash: '' },
+  { id: 'kenzo', name: 'مشرف كينزو', role: 'كينزو', brands: 'kenzo', dash: true, approve: true, pinHash: '' },
+  { id: 'yousef', name: 'يوسف', role: 'بناء الوكيل وتشغيله', brands: 'all', dash: true, approve: false, pinHash: '' },
+  { id: 'keeper', name: 'محمد سلمان', role: 'أمين المستودع', brands: 'kenzo', dash: false, approve: false, pinHash: '' }
 ] };
 const rawGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const rawSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
-const ACC = () => { const a = rawGet('haven-access', null); return a && a.users ? a : JSON.parse(JSON.stringify(ACC_DEF)); };
+const ACC = () => { const a = rawGet('haven-access', null); const r = a && a.users ? a : JSON.parse(JSON.stringify(ACC_DEF));
+  r.users.forEach((u) => { if (u.approve === undefined) u.approve = ['owner', 'abudaham', 'kenzo'].includes(u.id); if (u.id === 'owner') u.approve = true; }); return r; };
+// approval: owner approves all; others only the warehouses of their restaurant (qaf -> qaf; kenzo -> kenzo + kitchen)
+const whBrand = (wh) => (wh === 'qaf' ? 'qaf' : 'kenzo');
+const canApprove = (u, wh) => !!u && !!u.approve && (u.brands === 'all' || u.brands === whBrand(wh));
+const approversOf = (wh) => ACC().users.filter((u) => canApprove(u, wh)).map((u) => u.name);
 const KP_DEF = { name: 'محمد سلمان', role: 'أمين المستودع', wh: 'kenzo',
   perms: { receive: 1, issue: 1, waste: 1, count: 1, transfer: 1, adjust: 0, edit: 0, costs: 0, approve: 0 }, whs: { qaf: 1, kenzo: 1, kitchen: 1 } };
 const KP = () => { const c = rawGet('sanad-keeper', {}) || {}; return { ...KP_DEF, ...c, perms: { ...KP_DEF.perms, ...(c.perms || {}) }, whs: { ...KP_DEF.whs, ...(c.whs || {}) } }; };
@@ -672,9 +677,9 @@ function sanadCard(full) {
       <div class="mini"><span class="mute xs">أول جرد كينزو</span><b class="num">${n0(ken.length - unc)} <small class="mute" style="font-size:13px;font-weight:500">من ${n0(ken.length)}</small></b><div class="bar" style="height:6px;margin-top:6px"><i style="width:${ken.length ? (ken.length - unc) / ken.length * 100 : 0}%;background:var(--good)"></i></div></div>
       <div class="mini"><span class="mute xs">حركات اليوم</span><b class="num">${n0(today.length)}</b></div>
       <div class="mini"><span class="mute xs">تحت الحد</span><b class="num ${low ? 'down' : ''}">${n0(low)}</b></div>
-      <div class="mini"><span class="mute xs">جرد بانتظار اعتمادك</span><b class="num ${review.length ? 'warnc' : ''}">${n0(review.length)}</b></div>
+      <div class="mini"><span class="mute xs">جرد بانتظار الاعتماد</span><b class="num ${review.length ? 'warnc' : ''}">${n0(review.length)}</b></div>
     </div>
-    ${review.map((c) => `<a class="note" href="#sanad" style="text-decoration:none;background:var(--warn2)"><i class="dt" style="background:var(--warn)"></i><div><b class="sm">${esc(c.byName || 'أمين المستودع')} رفع جرد ${esc((SWH[c.wh] || [c.wh])[0])} لاعتمادك</b><div class="xs mute">${ago(c.sentAt || c.startedAt)} · ادخل سند واعتمده</div></div></a>`).join('')}
+    ${review.map((c) => { const mine = canApprove(me() || ACC().users[0], c.wh); return `<a class="note" href="#sanad" style="text-decoration:none;background:var(--warn2)"><i class="dt" style="background:var(--warn)"></i><div><b class="sm">${esc(c.byName || 'أمين المستودع')} رفع جرد ${esc((SWH[c.wh] || [c.wh])[0])} ${mine ? 'لاعتمادك' : 'للاعتماد'}</b><div class="xs mute">${ago(c.sentAt || c.startedAt)} · ${mine ? 'ادخل سند واعتمده' : 'يعتمده: ' + esc(approversOf(c.wh).join('، '))}</div></div></a>`; }).join('')}
     ${openC.length ? `<p class="xs mute" style="margin:6px 0">فيه ${n0(openC.length)} جرد مفتوح الحين.</p>` : ''}
     ${list.length ? list.map((m) => { const t = MVT[m.type] || [m.type, 'y']; return `<div class="mvl"><span class="pill ${t[1]}">${t[0]}</span><div class="grow"><b class="sm">${esc(m.name || '')}</b> <span class="sm num">${m.qty > 0 ? '+' : ''}${n(m.qty)} ${esc(m.unit || '')}</span><div class="xs mute">${esc((SWH[m.wh] || [m.wh])[0])}${m.byName ? ' · ' + esc(m.byName) : ''}${m.note ? ' · ' + esc(m.note) : ''}</div></div><span class="xs mute">${ago(m.at)}</span></div>`; }).join('') : '<div class="empty sm">ما فيه حركات بعد.</div>'}
     <p class="xs mute" style="margin-top:10px">المستجدات تقرأ من سند على هذا الجهاز. بعد ربط السيرفر تجيك من كل الأجهزة.</p></div>`;
@@ -693,7 +698,8 @@ V.access = () => {
           <div class="row wrap" style="gap:6px;margin-top:8px">
             <select data-u-brands="${u.id}" ${u.id === 'owner' ? 'disabled' : ''} aria-label="المطاعم">${Object.entries(scope).map(([k, t]) => `<option value="${k}" ${u.brands === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
             <button class="btn ghost sm" data-u-pin="${u.id}">${u.pinHash ? 'غيّر الرمز' : 'حط رمز'}</button>
-            ${['owner', 'keeper'].includes(u.id) ? '' : `<button class="btn ghost sm" data-u-del="${u.id}" aria-label="حذف">${I('x')}</button>`}</div></div>
+            ${['owner', 'keeper'].includes(u.id) ? '' : `<button class="btn ghost sm" data-u-del="${u.id}" aria-label="حذف">${I('x')}</button>`}</div>
+          ${u.id === 'keeper' ? '' : `<label class="chk xs" style="margin-top:6px"><input type="checkbox" data-u-appr="${u.id}" ${u.approve ? 'checked' : ''} ${u.id === 'owner' ? 'disabled' : ''}><span>يعتمد الجرد${u.brands === 'all' ? ' (كل المستودعات)' : u.brands === 'qaf' ? ' (مستودع قاف)' : ' (مستودع كينزو ومطبخه)'}</span></label>`}</div>
         ${u.id === 'owner' ? '<span class="pill g" style="white-space:nowrap">دايم والدايم الله</span>' : `<label class="toggle" title="يشوف الداشبورد"><input type="checkbox" data-u-dash="${u.id}" ${u.dash ? 'checked' : ''} aria-label="يشوف الداشبورد"></label>`}</div>`).join('')}
       <form class="row" id="addUser" style="margin-top:12px;gap:8px"><input name="name" placeholder="اسم شخص جديد" required style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><input name="role" placeholder="وظيفته" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><button class="btn sm">إضافة</button></form>
       ${a.lock && !a.users.find((u) => u.id === 'owner').pinHash ? '<p class="sm down" style="margin-top:10px">حط رمز لأبوتميم أول، عشان ما تنقفل برا.</p>' : ''}
@@ -707,7 +713,7 @@ V.access = () => {
       <p class="xs mute" style="margin-top:8px">رابطه في جواله: <span class="en">iyousef-hub.github.io/sanad-warehouse/#keeper</span> <button class="btn ghost sm" data-copy-keeper>نسخ</button></p>
       <h3 style="margin-top:16px">وش يقدر يسوي · <span class="en mute xs">Permissions</span></h3>
       ${PERMS.map(([k, t, en]) => `<div class="setrow"><span class="grow sm">${t} <span class="en mute xs">${en}</span></span><label class="toggle"><input type="checkbox" data-kp-perm="${k}" ${kp.perms[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}
-      <p class="xs mute" style="margin-top:6px">إذا طفيت «يعتمد الجرد بنفسه»، يرفع الجرد لك وتعتمده أنت، وما تتغير الكميات إلا بعد موافقتك.</p></div>
+      <p class="xs mute" style="margin-top:6px">إذا طفيت «يعتمد الجرد بنفسه»، يرفع الجرد للاعتماد، وما تتغير الكميات إلا بعد ما يعتمده واحد من: ${esc([...new Set([...approversOf('kenzo'), ...approversOf('qaf')])].join('، '))}. كل واحد يعتمد مستودعات مطعمه، وأبوتميم يعتمد الكل.</p></div>
     <div class="card"><h3>لوحة المستودعات · <span class="en mute xs">Warehouses</span></h3><p class="mute sm" style="margin-bottom:6px">المستودعات اللي تطلع في سند</p>
       ${Object.entries(SWH).map(([k, [t, c]]) => `<div class="setrow"><i class="sw" style="background:${c};width:12px;height:12px"></i><span class="grow sm">${t}</span><label class="toggle"><input type="checkbox" data-kp-wh="${k}" ${kp.whs[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}</div>
   </div></div>
@@ -804,6 +810,7 @@ view.addEventListener('change', (e) => {
   if (t.dataset.set === 'brief') { S.set.brief = t.value; save(); toast('الموجز يوصلك الساعة ' + t.value); }
   if (t.dataset.set === 'people') { S.set.people = +t.value; save(); }
   if (t.dataset.accLock !== undefined) { const a = ACC(); const own = a.users.find((u) => u.id === 'owner'); if (t.checked && !own.pinHash) { t.checked = false; return toast('حط رمز لأبوتميم أول'); } a.lock = t.checked; rawSet('haven-access', a); if (a.lock) { try { sessionStorage.setItem('hp.user', 'owner'); } catch (er) { /* ignore */ } } rerender(); toast(a.lock ? 'انقفل الداشبورد بالرمز' : 'انفتح القفل'); return; }
+  if (t.dataset.uAppr) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uAppr).approve = t.checked; rawSet('haven-access', a); rerender(); toast(t.checked ? 'صار يعتمد الجرد' : 'ما عاد يعتمد الجرد'); return; }
   if (t.dataset.uDash) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uDash).dash = t.checked; rawSet('haven-access', a); rerender(); return; }
   if (t.dataset.uBrands) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uBrands).brands = t.value; rawSet('haven-access', a); return; }
   if (t.dataset.kpPerm) { const k = KP(); k.perms[t.dataset.kpPerm] = t.checked ? 1 : 0; rawSet('sanad-keeper', k); toast('انحفظ في سند'); return; }
