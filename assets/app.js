@@ -635,7 +635,7 @@ const canApprove = (u, wh) => !!u && !!u.approve && (u.brands === 'all' || u.bra
 const approversOf = (wh) => ACC().users.filter((u) => canApprove(u, wh)).map((u) => u.name);
 const KP_DEF = { name: 'محمد سلمان', role: 'أمين المستودع', wh: 'kenzo',
   perms: { receive: 1, issue: 1, waste: 1, count: 1, transfer: 1, adjust: 0, edit: 0, costs: 0, approve: 0 }, whs: { qaf: 1, kenzo: 1, kitchen: 1 } };
-const KP = () => { const c = rawGet('sanad-keeper', {}) || {}; return { ...KP_DEF, ...c, perms: { ...KP_DEF.perms, ...(c.perms || {}) }, whs: { ...KP_DEF.whs, ...(c.whs || {}) } }; };
+const KP = () => { const c = rawGet('sanad-keeper', {}) || {}; const k = { ...KP_DEF, ...c, perms: { ...KP_DEF.perms, ...(c.perms || {}) }, whs: { ...KP_DEF.whs, ...(c.whs || {}) } }; k.mine = Array.isArray(c.mine) && c.mine.length ? c.mine : [k.wh]; return k; };
 const PERMS = [['receive', 'استلام بضاعة', 'Receive'], ['issue', 'صرف للمطبخ', 'Issue'], ['waste', 'تسجيل هدر', 'Waste'], ['count', 'الجرد', 'Count'], ['transfer', 'تحويل بين المستودعات', 'Transfer'], ['adjust', 'تصحيح الكمية يدويًا', 'Adjust'], ['edit', 'إضافة وتعديل الأصناف', 'Edit items'], ['costs', 'يشوف التكاليف والأسعار', 'See costs'], ['approve', 'يعتمد الجرد بنفسه', 'Approve counts']];
 const SWH = { qaf: ['مستودع قاف', '#A0602E'], kenzo: ['مستودع كينزو', '#1E9A8A'], kitchen: ['مطبخ كينزو', '#B3261E'] };
 async function pinHash(pin) {
@@ -699,7 +699,7 @@ V.access = () => {
             <select data-u-brands="${u.id}" ${u.id === 'owner' ? 'disabled' : ''} aria-label="المطاعم">${Object.entries(scope).map(([k, t]) => `<option value="${k}" ${u.brands === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
             <button class="btn ghost sm" data-u-pin="${u.id}">${u.pinHash ? 'غيّر الرمز' : 'حط رمز'}</button>
             ${['owner', 'keeper'].includes(u.id) ? '' : `<button class="btn ghost sm" data-u-del="${u.id}" aria-label="حذف">${I('x')}</button>`}</div>
-          ${u.id === 'keeper' ? '' : `<label class="chk xs" style="margin-top:6px"><input type="checkbox" data-u-appr="${u.id}" ${u.approve ? 'checked' : ''} ${u.id === 'owner' ? 'disabled' : ''}><span>يعتمد الجرد${u.brands === 'all' ? ' (كل المستودعات)' : u.brands === 'qaf' ? ' (مستودع قاف)' : ' (مستودع كينزو ومطبخه)'}</span></label>`}</div>
+          ${u.id === 'keeper' ? '' : `<label class="chk appr xs" style="margin-top:6px"><input type="checkbox" data-u-appr="${u.id}" ${u.approve ? 'checked' : ''} ${u.id === 'owner' ? 'disabled' : ''}><span>يعتمد الجرد${u.brands === 'all' ? ' (كل المستودعات)' : u.brands === 'qaf' ? ' (مستودع قاف)' : ' (مستودع كينزو ومطبخه)'}</span></label>`}</div>
         ${u.id === 'owner' ? '<span class="pill g" style="white-space:nowrap">دايم والدايم الله</span>' : `<label class="toggle" title="يشوف الداشبورد"><input type="checkbox" data-u-dash="${u.id}" ${u.dash ? 'checked' : ''} aria-label="يشوف الداشبورد"></label>`}</div>`).join('')}
       <form class="row" id="addUser" style="margin-top:12px;gap:8px"><input name="name" placeholder="اسم شخص جديد" required style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><input name="role" placeholder="وظيفته" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><button class="btn sm">إضافة</button></form>
       ${a.lock && !a.users.find((u) => u.id === 'owner').pinHash ? '<p class="sm down" style="margin-top:10px">حط رمز لأبوتميم أول، عشان ما تنقفل برا.</p>' : ''}
@@ -708,8 +708,9 @@ V.access = () => {
   </div><div class="stack">
     <div class="card"><div class="hd"><div><h3>أمين المستودع · <span class="en mute xs">Storekeeper</span></h3><p class="mute sm">اسمه يطلع في سند وفي كل حركة يسجلها</p></div><img src="assets/brands/sanad-icon-192.png" alt="" style="width:40px;height:40px;border-radius:11px"></div>
       <div class="row wrap" style="gap:8px"><input id="kpName" value="${esc(kp.name)}" aria-label="اسم أمين المستودع" style="flex:2;min-width:160px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">
-        <select id="kpWh" aria-label="مستودعه" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${Object.entries(SWH).map(([k, [t]]) => `<option value="${k}" ${kp.wh === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <button class="btn sm" data-kp-save>حفظ</button></div>
+        <button class="btn sm" data-kp-save>حفظ الاسم</button></div>
+      <p class="sm" style="margin:12px 0 4px"><b>مستودعاته</b> <span class="mute xs">(تقدر تختار أكثر من واحد)</span></p>
+      <div class="row wrap" style="gap:8px">${Object.entries(SWH).map(([k, [t, c]]) => `<label class="whchk"><input type="checkbox" data-kp-mine="${k}" ${kp.mine.includes(k) ? 'checked' : ''}><i class="sw" style="background:${c}"></i>${t}</label>`).join('')}</div>
       <p class="xs mute" style="margin-top:8px">رابطه في جواله: <span class="en">iyousef-hub.github.io/sanad-warehouse/#keeper</span> <button class="btn ghost sm" data-copy-keeper>نسخ</button></p>
       <h3 style="margin-top:16px">وش يقدر يسوي · <span class="en mute xs">Permissions</span></h3>
       ${PERMS.map(([k, t, en]) => `<div class="setrow"><span class="grow sm">${t} <span class="en mute xs">${en}</span></span><label class="toggle"><input type="checkbox" data-kp-perm="${k}" ${kp.perms[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}
@@ -783,7 +784,7 @@ document.addEventListener('click', (e) => {
   if (d.undo) { delete S.dec[d.undo]; save(); rerender(); return; }
   if (d.uPin) { const pin = prompt('اكتب رمز من ٤ أرقام أو أكثر'); if (!pin) return; if (!/^\d{4,8}$/.test(pin)) return toast('الرمز لازم ٤ إلى ٨ أرقام'); pinHash(pin).then((h) => { const a = ACC(); a.users.find((u) => u.id === d.uPin).pinHash = h; rawSet('haven-access', a); rerender(); toast('انحفظ الرمز'); }); return; }
   if (d.uDel) { const a = ACC(); a.users = a.users.filter((u) => u.id !== d.uDel); rawSet('haven-access', a); rerender(); return; }
-  if (d.kpSave !== undefined) { const k = KP(); k.name = ($('#kpName').value || '').trim() || KP_DEF.name; k.wh = $('#kpWh').value; rawSet('sanad-keeper', k); const a = ACC(); const ku = a.users.find((u) => u.id === 'keeper'); if (ku) ku.name = k.name; rawSet('haven-access', a); rerender(); toast('انحفظ. سند يطلع اسم ' + k.name); return; }
+  if (d.kpSave !== undefined) { const k = KP(); k.name = ($('#kpName').value || '').trim() || KP_DEF.name; rawSet('sanad-keeper', k); const a = ACC(); const ku = a.users.find((u) => u.id === 'keeper'); if (ku) ku.name = k.name; rawSet('haven-access', a); rerender(); toast('انحفظ. سند يطلع اسم ' + k.name); return; }
   if (d.copyKeeper !== undefined) { navigator.clipboard?.writeText(SANAD_URL + '#keeper').then(() => toast('انسخ الرابط')).catch(() => toast(SANAD_URL + '#keeper')); return; }
   if (d.letterclose !== undefined) { LS.set('letterSeen', true); rerender(); return; }
   if (d.sendtest !== undefined) { toast('في النسخة الحقيقية توصلك على واتساب خلال ثواني'); return; }
@@ -813,6 +814,11 @@ view.addEventListener('change', (e) => {
   if (t.dataset.uAppr) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uAppr).approve = t.checked; rawSet('haven-access', a); rerender(); toast(t.checked ? 'صار يعتمد الجرد' : 'ما عاد يعتمد الجرد'); return; }
   if (t.dataset.uDash) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uDash).dash = t.checked; rawSet('haven-access', a); rerender(); return; }
   if (t.dataset.uBrands) { const a = ACC(); a.users.find((u) => u.id === t.dataset.uBrands).brands = t.value; rawSet('haven-access', a); return; }
+  if (t.dataset.kpMine) { const k = KP(); const set = new Set(k.mine); if (t.checked) set.add(t.dataset.kpMine); else set.delete(t.dataset.kpMine);
+    if (!set.size) { t.checked = true; return toast('لازم مستودع واحد على الأقل'); }
+    k.mine = Object.keys(SWH).filter((w) => set.has(w)); k.wh = k.mine[0]; rawSet('sanad-keeper', k); const a = ACC(); const ku = a.users.find((u) => u.id === 'keeper');
+    if (ku) { ku.brands = k.mine.every((w) => w === 'qaf') ? 'qaf' : k.mine.includes('qaf') ? 'all' : 'kenzo'; rawSet('haven-access', a); }
+    toast('مستودعاته: ' + k.mine.map((w) => SWH[w][0]).join('، ')); return; }
   if (t.dataset.kpPerm) { const k = KP(); k.perms[t.dataset.kpPerm] = t.checked ? 1 : 0; rawSet('sanad-keeper', k); toast('انحفظ في سند'); return; }
   if (t.dataset.kpWh) { const k = KP(); k.whs[t.dataset.kpWh] = t.checked ? 1 : 0; if (!Object.values(k.whs).some(Boolean)) { t.checked = true; return toast('لازم مستودع واحد على الأقل'); } rawSet('sanad-keeper', k); toast('انحفظ في سند'); return; }
   if (t.dataset.need) { const d = done(); d[t.dataset.need] = t.checked ? 1 : 0; LS.set('need', d); rerender(); return; }
