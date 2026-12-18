@@ -120,12 +120,12 @@
 
   const CONNECT = [
     { k: 'foodics', n: 'فودكس', d: 'المبيعات والمخزون والوصفات', st: 'files', note: 'ملفات تصدير يدوية لين نفعّل الربط المباشر' },
-    { k: 'sanad', n: 'مستودع سند', d: 'الاستلام والجرد والصرف', st: 'files', note: 'التطبيق جاهز، يحتاج مزامنة مع السيرفر' },
+    { k: 'sanad', n: 'مستودع سند', d: 'الاستلام والجرد والصرف · أمين المستودع: محمد سلمان', st: 'files', note: '٢٨١ صنف كينزو مؤكد برموزه، يحتاج مزامنة مع السيرفر' },
     { k: 'claude', n: 'Claude API', d: 'عقل الوكيل', st: 'off', note: 'المفتاح تكتبه أنت في إعدادات السيرفر' },
     { k: 'whatsapp', n: 'واتساب للأعمال', d: 'الموجز والتنبيهات والموافقات', st: 'off', note: 'يحتاج توثيق ميتا ورقم جديد' },
     { k: 'google', n: 'قوقل ماب', d: 'التقييمات والمراجعات', st: 'demo', note: 'لقطة حقيقية ١٦ ديسمبر ٢٠٢٦' },
     { k: 'hr', n: 'نماذج الموارد البشرية', d: 'الإنذارات والعهد', st: 'on', note: 'شغال (Google Apps Script)' }
   ];
 
-  window.HP = { BRANDS, DATES: dates, dayNames, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION: '0.3.3', SANAD_URL: 'https://iyousef-hub.github.io/sanad-warehouse/', OWNER: { name: 'سند', kunya: 'أبو تميم' } };
+  window.HP = { BRANDS, DATES: dates, dayNames, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION: '0.3.4', SANAD_URL: 'https://iyousef-hub.github.io/sanad-warehouse/', OWNER: { name: 'سند', kunya: 'أبو تميم' } };
 })();

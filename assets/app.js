@@ -181,6 +181,7 @@ const TEAM = [
   { n: 'سند · أبو تميم', r: 'المالك · Owner', c: '#3B2A20', i: 'س' },
   { n: 'أبو داحم · عبدالرحمن سالم الغامدي', r: 'المدير التشغيلي لقاف · Qaf Operations Manager', c: '#8A5A34', i: 'د' },
   { n: 'مشرف كينزو', r: 'Kenzo supervisor', c: '#C0392B', i: 'ك' },
+  { n: 'محمد سلمان', r: 'أمين المستودع · Storekeeper (مستودع سند)', c: '#1C2333', i: 'م' },
   { n: 'يوسف الغامدي', r: 'بناء الوكيل وتشغيله · Builder', c: '#C07A2C', i: 'ي' }
 ];
 /* =================================================================== VIEWS */
@@ -512,14 +513,15 @@ const INTEG = [
     cost: '≈ ٤٩–١٣٠ ر.س/شهر', time: '٣٠ دقيقة', who: 'سند' },
   { k: 'sanad', ic: 'box', c: '#1C2333', t: 'مستودع سند', en: 'Sanad warehouse app', why: 'سند يعرف الموجود فعلًا في مستودع قاف ومستودع كينزو ومطبخ كينزو. الوكيل يحتاجه للمخزون وطلبات الشراء والفروقات.', enWhy: 'Real stock: receiving, counts and issues.',
     now: ['files', 'التطبيق جاهز'], sanad: true,
-    how: ['سند الحين يحفظ بياناته في الجوال نفسه <b>(local storage)</b>، فالوكيل لا يراها.',
+    how: ['<b>تم:</b> مستودع كينزو فيه الحين <b>٢٨١ صنف مؤكد برموز فودكس</b> (sk-xxxx)، ولأمين المستودع محمد سلمان واجهة خاصة فيه.',
+      'سند الحين يحفظ بياناته في الجوال نفسه <b>(local storage)</b>، فالوكيل لا يراها.',
       'نضيف في السيرفر قاعدة بيانات صغيرة ونقطة استقبال <b>(sync API)</b> لسند.',
       'نحدّث سند: كل استلام وجرد وصرف يُرسل للسيرفر تلقائيًا إذا فيه نت، وينحفظ في الجوال إذا ما فيه (<b>offline-first</b>).',
       'كل جوال يُدخل <b>رمز ربط (pairing code)</b> مرة وحدة، فما يرسل لسيرفركم إلا أجهزتكم.',
       'نطابق أسماء أصناف سند مع أصناف فودكس <b>(item mapping)</b>، مرة وحدة، والوكيل يقترح المطابقة.',
       'بعدها الوكيل يحسب كم يكفي كل صنف، ويطلّع الفروقات بين سند وفودكس، ويجهز طلبات الشراء من جرد سند.'],
-    need: ['تفعيل رابط سند في قيت هب · GitHub Pages', 'قائمة الأجهزة اللي تستخدم سند · Devices', 'جرد أول كامل في سند · First full count'],
-    cost: 'بدون تكلفة إضافية · same server', time: '٢–٣ أيام شغل', who: 'يوسف يبرمجه + سند وأبو داحم يجربون' },
+    need: ['تفعيل رابط سند في قيت هب · GitHub Pages', 'قائمة أصناف كينزو المؤكدة برموزها · Item codes', 'قائمة الأجهزة اللي تستخدم سند · Devices', 'جرد أول كامل لمستودع كينزو (محمد سلمان) · First full count'],
+    cost: 'بدون تكلفة إضافية · same server', time: '٢–٣ أيام شغل', who: 'يوسف يبرمجه + محمد سلمان يجرد + سند وأبو داحم يجربون' },
   { k: 'whatsapp', ic: 'wa', c: '#25D366', t: 'واتساب للأعمال', en: 'WhatsApp Business Platform', why: 'يوصلك الموجز ٦ الصبح، وتعتمد أو ترفض بالرد، من غير ما تفتح أي تطبيق.', enWhy: 'Morning brief, alerts, approve by reply.',
     now: ['off', 'غير متصل'],
     how: ['رقم جوال <b>جديد</b> ما عليه واتساب؛ ما نقدر نستخدم الرقم الشخصي.',
@@ -541,7 +543,7 @@ const INTEG = [
     cost: '٠ ر.س · free tier (١٬٠٠٠ طلب)', time: '٢٠ دقيقة', who: 'سند + يوسف' }
 ];
 const ST = { on: ['g', 'شغال'], files: ['y', 'نصف جاهز'], demo: ['y', 'لقطة'], off: ['r', 'ما بدأ'] };
-const done = () => LS.get('need', {});
+const done = () => Object.assign({ sanad0: 1, sanad1: 1 }, LS.get('need', {}));
 V.setup = () => {
   const d = done();
   const all = INTEG.flatMap((x) => x.need.map((t, i) => x.k + i));
@@ -675,7 +677,7 @@ view.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.set === 'brief') { S.set.brief = t.value; save(); toast('الموجز يوصلك الساعة ' + t.value); }
   if (t.dataset.set === 'people') { S.set.people = +t.value; save(); }
-  if (t.dataset.need) { const d = done(); if (t.checked) d[t.dataset.need] = 1; else delete d[t.dataset.need]; LS.set('need', d); rerender(); return; }
+  if (t.dataset.need) { const d = done(); d[t.dataset.need] = t.checked ? 1 : 0; LS.set('need', d); rerender(); return; }
   if (t.dataset.rule) { S.set.rules[t.dataset.rule] = t.checked; save(); toast(t.checked ? 'صار يحتاج موافقتك' : 'تنبيه: الوكيل بيسوي هذا بدون ما يسألك (تجريبي)'); }
 });
 function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('theme', t); try { localStorage.setItem('hp.theme', t); } catch (e) { /* ignore */ } document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#100C09' : '#3B2A20'; }

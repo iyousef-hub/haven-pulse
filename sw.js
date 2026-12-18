@@ -1,6 +1,6 @@
 // Haven Pulse service worker: app files work offline; map tiles and fonts come from the network.
-const CACHE = 'haven-pulse-v0.3.3';
-const FILES = ['./', 'index.html', 'assets/app.css?v=0.3.3', 'assets/app.js?v=0.3.3', 'assets/data.js?v=0.3.3', 'assets/framework.png',
+const CACHE = 'haven-pulse-v0.3.4';
+const FILES = ['./', 'index.html', 'assets/app.css?v=0.3.4', 'assets/app.js?v=0.3.4', 'assets/data.js?v=0.3.4', 'assets/framework.png',
   'assets/icons/logo.svg', 'assets/icons/icon-192.png', 'assets/brands/sanad-icon-192.png', 'assets/icons/icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
