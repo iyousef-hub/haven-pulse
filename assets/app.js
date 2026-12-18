@@ -200,7 +200,7 @@ V.home = () => {
   const kpi = (l, v, d, spk, cls = '') => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="row between"><div class="d ${cls}">${d}</div>${spk || ''}</div></div>`;
   const ch = [0, 1, 2].map((i) => sum(bs, (b) => b.channels[i] * b.s) / s);
   return `
-  <div class="hello"><div><p class="mute">${hi} 👋</p><h1>${S.brand === 'all' ? 'الوضع كالتالي يبوتميم' : `وضع ${BK[S.brand].n} أمس يبوتميم`}</h1></div>
+  <div class="hello"><div><p class="mute">${hi} أبوتميم 👋</p><h1>${S.brand === 'all' ? 'الوضع كالتالي' : `وضع ${BK[S.brand].n} أمس`}</h1></div>
     <a class="btn cu" href="#brief">${I('sun')} افتح الموجز (${n0(pend.length)} قرارات)</a></div>
   ${LS.get('letterSeen', false) ? '' : letter(`الوضع كالتالي يبوتميم: هذه نسخة تجريبية من «نبض هافن» (Haven Pulse) سويتها لقاف وكينزو. <b>كل الأرقام اللي تشوفها هنا تجريبية</b> للعرض بس، ما عدا تقييمات المنافسين فهي حقيقية من قوقل ماب. عشان تصير أرقامكم الحقيقية، شوف صفحة <a href="#setup"><b>وش نحتاج للتشغيل</b></a>.`, true)}
   <div class="grid g5">
@@ -250,7 +250,7 @@ V.brief = () => {
   </div>
   <div><div class="card"><div class="hd"><h3>نفس الموجز على واتساب</h3><span class="pill">معاينة</span></div>
     <div class="phone"><div class="scr"><div class="wh"><img src="assets/icons/icon-192.png" alt=""><div>نبض هافن<small>حساب أعمال</small></div></div>
-      <div class="msgs"><div class="m">صباح الخير يبوتميم ☕
+      <div class="msgs"><div class="m">صباح الخير أبوتميم ☕
 الوضع كالتالي:
 أمس: ${n0(sum(BRANDS, (b) => b.s))} ر.س مبيعات (${n(pct(sum(BRANDS, (b) => b.s), sum(BRANDS, (b) => b.p)))}٪)
 الهدر: ${n0(sum(BRANDS, (b) => b.w))} ر.س
@@ -410,7 +410,7 @@ V.ask = () => `<div class="hello"><div><p class="mute">اسأل بالعامية
 function drawMsgs() {
   const log = $('#log'); if (!log) return;
   const ai = (t) => `<div class="bub ai"><div class="who"><img src="assets/icons/logo.svg" alt="">نبض هافن</div>${esc(t)}</div>`;
-  log.innerHTML = (S.chat.length ? '' : ai(`هلا يبوتميم. أنا وكيل هافن.`+' أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء من جرد سند. وش تبي تعرف؟')) +
+  log.innerHTML = (S.chat.length ? '' : ai(`${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'} أبوتميم. أنا وكيل هافن.`+' أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء من جرد سند. وش تبي تعرف؟')) +
     S.chat.map(([w, t]) => w === 'me' ? `<div class="bub me">${esc(t)}</div>` : ai(t)).join('');
   log.scrollTop = log.scrollHeight;
 }
