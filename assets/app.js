@@ -1,0 +1,566 @@
+/* Haven Pulse — app shell, views and charts (vanilla JS, no build step). */
+(() => {
+'use strict';
+const { BRANDS, DATES, DECISIONS, CAT, STOCK, WASTE, WHY, MENU, RIV, REVIEWS, ANS, PLANS, CONNECT, VERSION } = window.HP;
+const BK = Object.fromEntries(BRANDS.map((b) => [b.k, b]));
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const nf = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 1 });
+const n = (x) => nf.format(x);
+const n0 = (x) => new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 0 }).format(Math.round(x));
+const sar = (x) => `${n0(x)} <small>ر.س</small>`;
+const pct = (a, b) => (a - b) / b * 100;
+const dshort = (d) => d.toLocaleDateString('ar-SA', { day: 'numeric', month: 'numeric' });
+
+/* ---------- persisted state ---------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('hp.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('hp.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+};
+const S = {
+  brand: LS.get('brand', 'all'),
+  dec: LS.get('dec', {}),             // id -> 'ok' | 'no' | 'later'
+  set: Object.assign({ fcTarget: 32, wasteLimit: 5, brief: '06:00', rules: { orders: true, prices: true, staff: true, guests: true }, people: 6 }, LS.get('set', {})),
+  chat: LS.get('chat', []),
+  po: LS.get('po', false)
+};
+const save = () => { LS.set('brand', S.brand); LS.set('dec', S.dec); LS.set('set', S.set); LS.set('chat', S.chat.slice(-40)); LS.set('po', S.po); };
+const pending = () => DECISIONS.filter((d) => !S.dec[d.id]);
+
+/* ---------- icons ---------- */
+const P = {
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  sun: 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14-1.41-1.41M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  store: 'M4 9h16l-1.5-5h-13zM5 9v11h14V9M9 20v-6h6v6',
+  trash: 'M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  grid: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-4a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
+  chat: 'M4 5h16v11H9l-5 4z',
+  doc: 'M6 3h9l4 4v14H6zm8 0v5h5M9 13h7m-7 4h7',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-2.2-1.3L14.4 3h-4l-.4 2.4a7.3 7.3 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7.3 7.3 0 0 0 2.2 1.3l.4 2.4h4l.4-2.4a7.3 7.3 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z',
+  layers: 'm12 3 9 5-9 5-9-5zm-9 9 9 5 9-5M3 16l9 5 9-5',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zm4 4h4',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  check: 'm5 12 5 5L20 7',
+  x: 'M6 6l12 12M18 6 6 18',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v5l3 2',
+  send: 'M4 12 20 4l-6 16-3-7z',
+  print: 'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
+  cart: 'M3 4h2l2.5 11h11L21 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zm0 0v14m6-12v14'
+};
+const I = (k, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[k]}"/></svg>`;
+
+/* ---------- routes ---------- */
+const R = [
+  ['home', 'لوحة اليوم', 'home', 'اليوم'],
+  ['brief', 'الموجز الصباحي', 'sun', 'اليوم'],
+  ['branches', 'الفروع', 'store', 'التشغيل'],
+  ['waste', 'الهدر والمخزون', 'trash', 'التشغيل'],
+  ['menu', 'هندسة المنيو', 'grid', 'التشغيل'],
+  ['rivals', 'المنافسون', 'map', 'السوق'],
+  ['reviews', 'صوت الزبون', 'star', 'السوق'],
+  ['ask', 'اسأل الوكيل', 'chat', 'الوكيل'],
+  ['report', 'التقرير الأسبوعي', 'doc', 'الوكيل'],
+  ['settings', 'الإعدادات والربط', 'gear', 'النظام'],
+  ['how', 'كيف يشتغل والتكلفة', 'layers', 'النظام']
+];
+const RK = Object.fromEntries(R.map((r) => [r[0], r]));
+const BOTTOM = ['home', 'brief', 'rivals', 'ask'];
+
+/* ---------- small UI helpers ---------- */
+let toastT;
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = I('check', 'width="18" height="18"') + `<span>${msg}</span>`;
+  document.body.append(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600);
+}
+function overlay(html, kind = 'modal') {
+  closeOverlay();
+  const sc = document.createElement('div'); sc.className = 'scrim'; sc.id = 'ov';
+  if (kind === 'modal') { sc.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`; }
+  else { sc.style.background = 'rgba(20,14,10,.35)'; const p = document.createElement('div'); p.className = kind; p.setAttribute('role', 'dialog'); p.innerHTML = html; sc.append(p); }
+  sc.addEventListener('click', (e) => { if (e.target === sc || e.target.closest('[data-close]')) closeOverlay(); });
+  document.body.append(sc);
+  const f = sc.querySelector('button,a,input'); if (f) f.focus();
+}
+function closeOverlay() { const o = $('#ov'); if (o) o.remove(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlay(); });
+
+const tip = $('#tip');
+document.addEventListener('pointermove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.opacity = 1;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, e.clientX - w / 2)) + 'px';
+  tip.style.top = Math.max(8, e.clientY - h - 14) + 'px';
+});
+
+const selBrands = () => (S.brand === 'all' ? BRANDS : [BK[S.brand]]);
+const brandPick = (cur, attr, withAll = true) => `<div class="seg" role="group">${withAll ? `<button data-${attr}="all" aria-pressed="${cur === 'all'}">الكل</button>` : ''}${BRANDS.map((b) => `<button data-${attr}="${b.k}" aria-pressed="${cur === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('')}</div>`;
+const lg = (b, size = 40) => `<span class="lg" style="width:${size}px;height:${size}px;border-radius:${size * .28}px;background:${b.c};color:#fff;display:inline-grid;place-items:center;font-weight:700;flex:none">${b.n[0]}</span>`;
+const stars = (r) => `<span class="stars" aria-label="${n(r)} من ٥">${'★'.repeat(Math.round(r))}<span style="opacity:.25">${'★'.repeat(5 - Math.round(r))}</span></span>`;
+
+/* ---------- charts ---------- */
+function spark(vals, color, w = 110, h = 34) {
+  const mn = Math.min(...vals), mx = Math.max(...vals), sx = w / (vals.length - 1);
+  const pts = vals.map((v, i) => `${(w - i * sx).toFixed(1)},${(h - 3 - (v - mn) / (mx - mn || 1) * (h - 6)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+// RTL line/area chart: x runs right→left (oldest on the right)
+function lineChart(series, labels, { stacked = false, h = 240, yfmt = n0, unit = 'ر.س' } = {}) {
+  const W = 680, H = h, pl = 14, pr = 52, pt = 12, pb = 28;
+  const L = labels.length;
+  const tops = labels.map((_, i) => stacked ? series.reduce((a, s) => a + s.values[i], 0) : Math.max(...series.map((s) => s.values[i])));
+  let mx = Math.max(...tops) * 1.08; const step = niceStep(mx / 4); mx = Math.ceil(mx / step) * step;
+  const x = (i) => W - pr - i * (W - pl - pr) / (L - 1);
+  const y = (v) => pt + (1 - v / mx) * (H - pt - pb);
+  let s = '<g class="grid">';
+  for (let v = 0; v <= mx; v += step) s += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${W - pr + 8}" y="${y(v) + 4}">${mx > 9999 ? (v ? n0(v / 1000) + ' ألف' : '٠') : yfmt(v)}</text>`;
+  s += '</g>';
+  labels.forEach((l, i) => { if (i % 2 === 1 || L < 8) s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${l}</text>`; });
+  const base = labels.map(() => 0);
+  series.forEach((se) => {
+    const ys = se.values.map((v, i) => stacked ? base[i] + v : v);
+    const line = ys.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    if (stacked) {
+      const low = base.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).reverse().join(' ');
+      s += `<polygon points="${line} ${low}" fill="${se.color}" opacity=".85"/>`;
+      ys.forEach((v, i) => { base[i] = v; });
+    } else {
+      s += `<polyline points="${line}" fill="none" stroke="${se.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" ${se.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
+      ys.forEach((v, i) => { if (i === L - 1) s += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${se.color}"/>`; });
+    }
+  });
+  const cw = (W - pl - pr) / (L - 1);
+  labels.forEach((l, i) => {
+    const t = `<b>${l}</b><br>` + series.map((se) => `<i class="sw" style="background:${se.color}"></i> ${esc(se.name)}: ${n0(se.values[i])} ${unit}`).join('<br>');
+    s += `<rect x="${x(i) - cw / 2}" y="${pt}" width="${cw}" height="${H - pt - pb}" fill="transparent" data-tip="${esc(t)}"/>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="رسم بياني">${s}</svg>`;
+}
+function niceStep(v) { const p = 10 ** Math.floor(Math.log10(v || 1)); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function donut(parts, size = 132) {
+  const tot = parts.reduce((a, p) => a + p.v, 0); let a0 = -Math.PI / 2; const r = 52, c = 66;
+  let s = '';
+  parts.forEach((p) => {
+    const a1 = a0 + p.v / tot * Math.PI * 2, lg = a1 - a0 > Math.PI ? 1 : 0;
+    s += `<path d="M${c + r * Math.cos(a0)} ${c + r * Math.sin(a0)} A${r} ${r} 0 ${lg} 1 ${c + r * Math.cos(a1)} ${c + r * Math.sin(a1)}" stroke="${p.color}" stroke-width="20" fill="none" data-tip="${esc(p.label)}: ${n0(p.v / tot * 100)}٪"/>`;
+    a0 = a1;
+  });
+  return `<svg viewBox="0 0 132 132" width="${size}" height="${size}" role="img" aria-label="رسم دائري">${s}</svg>`;
+}
+function hbars(items, { max, fmt = (v) => sar(v), limit } = {}) {
+  max = max || Math.max(...items.map((i) => i.v)) * 1.05;
+  return items.map((it) => `<div style="margin-bottom:12px"><div class="row between sm"><span class="row" style="gap:8px">${it.sw ? `<i class="sw" style="background:${it.c}"></i>` : ''}${esc(it.l)}${it.sub ? `<span class="mute xs">· ${esc(it.sub)}</span>` : ''}</span><b class="num">${fmt(it.v)}</b></div>
+    <div class="bar" style="margin-top:6px;position:relative"><i style="width:${Math.min(100, it.v / max * 100)}%;background:${it.c}"></i>${limit != null ? `<span style="position:absolute;top:-3px;bottom:-3px;inset-inline-start:${limit / max * 100}%;width:2px;background:var(--ink);opacity:.5"></span>` : ''}</div></div>`).join('');
+}
+
+/* ---------- derived numbers ---------- */
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+const daysLeft = (st) => st.l / st.use;
+const stockState = (st) => { const d = daysLeft(st); return d <= st.lead + 1 ? 'r' : d <= st.lead + 3 ? 'y' : 'g'; };
+const fmtDays = (d) => d < 1 ? 'أقل من يوم' : d < 2 ? 'يوم' : d < 3 ? 'يومين' : d < 11 ? `${n0(d)} أيام` : `${n0(d)} يوم`;
+
+/* =================================================================== VIEWS */
+const V = {};
+
+V.home = () => {
+  const bs = selBrands();
+  const s = sum(bs, (b) => b.s), p = sum(bs, (b) => b.p), o = sum(bs, (b) => b.o), w = sum(bs, (b) => b.w);
+  const fc = sum(bs, (b) => b.fc * b.s) / s, wp = w / s * 100;
+  const rate = sum(bs, (b) => RIV[b.k].r * RIV[b.k].c) / sum(bs, (b) => RIV[b.k].c);
+  const tot14 = DATES.map((_, i) => sum(bs, (b) => b.series[i]));
+  const pend = pending().filter((d) => S.brand === 'all' || d.b === S.brand);
+  const saveSum = sum(pend, (d) => d.save);
+  const hr = new Date().getHours(); const hi = hr < 12 ? 'صباح الخير' : 'مساء الخير';
+  const labels = DATES.map(dshort);
+  const kpi = (l, v, d, spk, cls = '') => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="row between"><div class="d ${cls}">${d}</div>${spk || ''}</div></div>`;
+  const ch = [0, 1, 2].map((i) => sum(bs, (b) => b.channels[i] * b.s) / s);
+  return `
+  <div class="hello"><div><p class="mute">${hi} يا أبو تميم 👋</p><h1>${S.brand === 'all' ? 'هذا وضع مطاعمك أمس' : `وضع ${BK[S.brand].n} أمس`}</h1></div>
+    <a class="btn cu" href="#brief">${I('sun')} افتح الموجز (${n0(pend.length)} قرارات)</a></div>
+  <div class="grid g5">
+    ${kpi('المبيعات', sar(s), `${pct(s, p) >= 0 ? '▲' : '▼'} ${n(Math.abs(pct(s, p)))}٪ عن نفس اليوم الأسبوع الماضي`, spark(tot14, 'var(--cu)'), pct(s, p) >= 0 ? 'up' : 'down')}
+    ${kpi('الطلبات', n0(o), `متوسط الفاتورة ${n0(s / o)} ر.س`, '')}
+    ${kpi('تكلفة الطعام', `${n(fc)}<small>٪</small>`, fc > S.set.fcTarget ? `فوق هدفك (${n0(S.set.fcTarget)}٪)` : `ضمن هدفك (${n0(S.set.fcTarget)}٪)`, '', fc > S.set.fcTarget ? 'down' : 'up')}
+    ${kpi('الهدر', sar(w), `${n(wp)}٪ من المبيعات · الحد ${n0(S.set.wasteLimit)}٪`, '', wp > S.set.wasteLimit ? 'down' : 'up')}
+    ${kpi('تقييم قوقل', `${n(rate)}<small> / ٥</small>`, `${n0(sum(bs, (b) => RIV[b.k].c))} مراجعة`, '', '')}
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card span2"><div class="hd"><div><h3>المبيعات آخر ١٤ يوم</h3><p class="mute sm">${S.brand === 'all' ? 'كل المطاعم، مكدّسة حسب المطعم' : BK[S.brand].n}</p></div>
+      <div class="legend">${bs.map((b) => `<span><i class="sw" style="background:${b.c}"></i>${b.n}</span>`).join('')}</div></div>
+      ${lineChart(bs.map((b) => ({ name: b.n, color: b.c, values: b.series })), labels, { stacked: true })}</div>
+    <div class="card"><div class="hd"><h3>أهم القرارات اليوم</h3><span class="pill g">توفير ≈ ${n0(saveSum)} ر.س/شهر</span></div>
+      ${pend.slice(0, 3).map((d) => `<a href="#brief" class="note" style="text-decoration:none;background:var(--card2)"><i class="dt" style="background:${BK[d.b].c}"></i><div><b class="sm">${esc(d.h)}</b><div class="xs mute">${BK[d.b].n} · ${CAT[d.cat]}</div></div></a>`).join('') || '<div class="empty">اعتمدت كل قرارات اليوم ✓</div>'}
+      <hr><div class="hd" style="margin:0 0 8px"><h3>طريقة الطلب</h3></div>
+      <div class="donut">${donut([{ label: 'داخل المطعم', v: ch[0], color: '#8A5A34' }, { label: 'توصيل', v: ch[1], color: '#C07A2C' }, { label: 'استلام', v: ch[2], color: '#D9B48A' }], 110)}
+        <div class="legend" style="flex-direction:column;gap:6px"><span><i class="sw" style="background:#8A5A34"></i>داخل المطعم ${n0(ch[0])}٪</span><span><i class="sw" style="background:#C07A2C"></i>توصيل ${n0(ch[1])}٪</span><span><i class="sw" style="background:#D9B48A"></i>استلام ${n0(ch[2])}٪</span></div></div>
+    </div>
+  </div>
+  <h2 style="margin:22px 0 12px">المطاعم</h2>
+  <div class="grid g4 bgrid">${BRANDS.map((b) => { const d = pct(b.s, b.p), wpp = b.w / b.s * 100; return `
+    <a class="card bcard" href="#branches/${b.k}" style="--bc:${b.c}"><div class="t">${lg(b)}<div class="grow"><h3>${b.n}</h3><p class="xs mute">${b.t} · ${b.area}</p></div>${spark(b.series, b.c, 70, 28)}</div>
+      <dl><div><dt>المبيعات</dt><dd class="num">${n0(b.s)} ر.س</dd></div><div><dt>عن الأسبوع الماضي</dt><dd class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${n(Math.abs(d))}٪</dd></div>
+      <div><dt>تكلفة الطعام</dt><dd class="${b.fc > S.set.fcTarget ? 'down' : ''}">${n0(b.fc)}٪</dd></div><div><dt>الهدر</dt><dd class="${wpp > S.set.wasteLimit ? 'down' : ''}">${n(wpp)}٪</dd></div></dl></a>`; }).join('')}</div>`;
+};
+
+V.brief = () => {
+  const list = DECISIONS.filter((d) => S.brand === 'all' || d.b === S.brand);
+  const pend = list.filter((d) => !S.dec[d.id]);
+  const saved = sum(list.filter((d) => S.dec[d.id] === 'ok'), (d) => d.save);
+  const card = (d) => { const st = S.dec[d.id]; const b = BK[d.b]; return `
+    <div class="dec ${st ? 'done' : ''}" id="${d.id}"><div class="ic" style="background:${b.c}">${b.n[0]}</div>
+      <div><h3>${esc(d.h)}</h3><p>${esc(d.d)}</p>
+        <div class="meta"><span class="pill">${b.n}</span><span class="pill">${CAT[d.cat]}</span>${d.save ? `<span class="pill g">≈ ${n0(d.save)} ر.س/${d.unit}</span>` : ''}<span class="xs mute">الإجراء: ${esc(d.act)}</span></div>
+        ${st ? `<div class="sm" style="margin-top:8px"><b class="${st === 'ok' ? 'up' : st === 'no' ? 'down' : 'warnc'}">${st === 'ok' ? '✓ اعتمدته، الوكيل يجهّز الإجراء' : st === 'no' ? '✗ رفضته' : '⏱ أجلته لبكرة'}</b> · <button class="sm" style="text-decoration:underline" data-undo="${d.id}">تراجع</button></div>` : ''}</div>
+      ${st ? '<div></div>' : `<div class="acts"><button class="btn ok sm" data-ok="${d.id}">${I('check')}اعتمد</button><button class="btn ghost sm" data-later="${d.id}">${I('clock')}أجّل</button><button class="btn ghost sm" data-no="${d.id}">${I('x')}ارفض</button></div>`}
+    </div>`; };
+  const t = S.set.brief.replace(/^0/, '');
+  return `
+  <div class="hello"><div><p class="mute">وصل الساعة ${t} الصبح · ${new Date(2026, 11, 18).toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>الموجز الصباحي</h1></div>
+    <div class="row"><span class="pill y">${n0(pend.length)} بانتظارك</span><span class="pill g">اعتمدت توفير ${n0(saved)} ر.س/شهر</span></div></div>
+  <div class="grid g3"><div class="span2">
+    <div class="card"><div class="hd"><div><h3>قرارات اليوم مرتبة حسب الأثر</h3><p class="mute sm">ما يصير أي شيء إلا بموافقتك. الوكيل يجهّز، وأنت تقرر.</p></div>
+      ${pend.length > 1 ? `<button class="btn sm" data-okall>${I('check')}اعتمد الكل</button>` : ''}</div>
+      ${list.slice().sort((a, b) => (!!S.dec[a.id]) - (!!S.dec[b.id]) || b.save - a.save).map(card).join('')}</div>
+  </div>
+  <div><div class="card"><div class="hd"><h3>نفس الموجز على واتساب</h3><span class="pill">معاينة</span></div>
+    <div class="phone"><div class="scr"><div class="wh"><img src="assets/icons/icon-192.png" alt=""><div>نبض هافن<small>حساب أعمال</small></div></div>
+      <div class="msgs"><div class="m">صباح الخير أبو تميم ☕
+أمس: ${n0(sum(BRANDS, (b) => b.s))} ر.س مبيعات (${n(pct(sum(BRANDS, (b) => b.s), sum(BRANDS, (b) => b.p)))}٪)
+الهدر: ${n0(sum(BRANDS, (b) => b.w))} ر.س
+
+عندك ${n0(pending().length)} قرارات:
+${pending().slice(0, 4).map((d, i) => `${n0(i + 1)}) ${d.h}`).join('\n')}<time>${t} ص</time></div>
+      <div class="qr"><span>اعتمد ١</span><span>التفاصيل</span><span>بكرة</span></div>
+      ${Object.values(S.dec).includes('ok') ? `<div class="m me">اعتمد ١<time>${t.replace(':00', ':04')} ص ✓✓</time></div><div class="m">تمام ✓ جهزت الإجراء وأرسلته لمشرف الفرع.<time>${t.replace(':00', ':04')} ص</time></div>` : ''}
+      </div></div></div>
+    <button class="btn ghost" style="width:100%;margin-top:14px" data-sendtest>${I('send')}أرسل نسخة تجريبية لجوالي</button></div></div>
+  </div>`;
+};
+
+V.branches = (arg) => {
+  const k = BK[arg] ? arg : (S.brand !== 'all' ? S.brand : null);
+  if (!k) {
+    const rows = BRANDS.map((b) => ({ b, d: pct(b.s, b.p), wp: b.w / b.s * 100, avg: b.s / b.o }));
+    return `<div class="hello"><div><p class="mute">قارن فروعك جنب بعض، واضغط على أي مطعم لتفاصيله</p><h1>الفروع</h1></div></div>
+    <div class="card"><div class="scroll"><table><thead><tr><th>المطعم</th><th>المبيعات</th><th>التغير</th><th>الطلبات</th><th>متوسط الفاتورة</th><th>تكلفة الطعام</th><th>الهدر</th><th>قوقل</th><th></th></tr></thead><tbody>
+      ${rows.map(({ b, d, wp, avg }) => `<tr><td><div class="row">${lg(b, 32)}<div><b>${b.n}</b><div class="xs mute">${b.t}</div></div></div></td><td class="num">${n0(b.s)}</td><td class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${n(Math.abs(d))}٪</td><td class="num">${n0(b.o)}</td><td class="num">${n0(avg)} ر.س</td>
+        <td><span class="pill ${b.fc > S.set.fcTarget ? 'r' : 'g'}">${n0(b.fc)}٪</span></td><td><span class="pill ${wp > S.set.wasteLimit ? 'r' : wp > S.set.wasteLimit * .7 ? 'y' : 'g'}">${n(wp)}٪</span></td><td>${n(RIV[b.k].r)} ★</td><td><a class="btn ghost sm" href="#branches/${b.k}">التفاصيل</a></td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="grid g2" style="margin-top:16px"><div class="card"><h3>مبيعات أمس</h3><p class="mute sm" style="margin-bottom:12px">الخط الأسود = نفس اليوم الأسبوع الماضي</p>
+      ${hbars(BRANDS.map((b) => ({ l: b.n, v: b.s, c: b.c, sw: 1 })), { max: 34000 })}</div>
+      <div class="card"><h3>المقارنة اليومية</h3>${lineChart(BRANDS.map((b) => ({ name: b.n, color: b.c, values: b.series })), DATES.map(dshort), { h: 220 })}</div></div>`;
+  }
+  const b = BK[k], d = pct(b.s, b.p), wp = b.w / b.s * 100;
+  const days = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+  const items = MENU[k].slice().sort((a, c) => c[1] * c[3] - a[1] * a[3]);
+  const heatC = (v) => `color-mix(in srgb, ${b.c} ${Math.round(v * 100)}%, var(--card2))`;
+  const hrs = [...Array(16)].map((_, i) => 8 + i);
+  return `<div class="hello"><div class="row">${lg(b, 52)}<div><p class="mute">${b.t} · ${b.area} · الطائف</p><h1>${b.n}</h1></div></div>
+    ${brandPick(k, 'bpick', false)}</div>
+  <div class="grid g4">
+    <div class="card kpi"><div class="l">المبيعات أمس</div><div class="v num">${sar(b.s)}</div><div class="d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${n(Math.abs(d))}٪ عن الأسبوع الماضي</div></div>
+    <div class="card kpi"><div class="l">الطلبات</div><div class="v num">${n0(b.o)}</div><div class="d mute">متوسط ${n0(b.s / b.o)} ر.س</div></div>
+    <div class="card kpi"><div class="l">تكلفة الطعام</div><div class="v num">${n0(b.fc)}<small>٪</small></div><div class="d ${b.fc > S.set.fcTarget ? 'down' : 'up'}">الهدف ${n0(S.set.fcTarget)}٪</div></div>
+    <div class="card kpi"><div class="l">الهدر</div><div class="v num">${sar(b.w)}</div><div class="d ${wp > S.set.wasteLimit ? 'down' : 'up'}">${n(wp)}٪ من المبيعات</div></div>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card span2"><h3>المبيعات آخر ١٤ يوم</h3><p class="mute sm">الخط المتقطع = متوسط الأسبوعين</p>
+      ${lineChart([{ name: b.n, color: b.c, values: b.series }, { name: 'المتوسط', color: 'var(--mute)', dash: 1, values: b.series.map(() => sum(b.series, (x) => x) / b.series.length) }], DATES.map(dshort), { h: 220 })}</div>
+    <div class="card"><h3>طريقة الطلب</h3><div class="donut" style="margin-top:10px">${donut([{ label: 'داخل المطعم', v: b.channels[0], color: b.c }, { label: 'توصيل', v: b.channels[1], color: '#C07A2C' }, { label: 'استلام', v: b.channels[2], color: '#D9B48A' }], 120)}
+      <div class="legend" style="flex-direction:column;gap:6px"><span><i class="sw" style="background:${b.c}"></i>داخل ${n0(b.channels[0])}٪</span><span><i class="sw" style="background:#C07A2C"></i>توصيل ${n0(b.channels[1])}٪</span><span><i class="sw" style="background:#D9B48A"></i>استلام ${n0(b.channels[2])}٪</span></div></div>
+      <hr><h3>قوقل ماب</h3><p style="margin-top:6px"><b style="font-size:22px">${n(RIV[k].r)}</b> ${stars(RIV[k].r)} <span class="mute sm">(${n0(RIV[k].c)} مراجعة)</span></p>
+      <a class="btn ghost sm" style="margin-top:10px" href="#rivals/${k}">${I('map')}قارن بالمنافسين</a></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>أوقات الضغط</h3><p class="mute sm" style="margin-bottom:12px">كل مربع ساعة. الأغمق = طلبات أكثر (آخر ٤ أسابيع)</p>
+      <div class="scroll"><div class="heat" style="min-width:520px"><span></span>${hrs.map((h) => `<span style="justify-content:center">${h % 2 ? '' : (h > 12 ? h - 12 : h)}</span>`).join('')}
+      ${b.heat.map((row, di) => `<span>${days[di]}</span>${row.map((v, hi) => `<i style="background:${heatC(v)}" data-tip="${days[di]} ${hrs[hi]}:00 · ضغط ${n0(v * 100)}٪"></i>`).join('')}`).join('')}</div></div></div>
+    <div class="card"><h3>أعلى الأصناف دخلًا هذا الأسبوع</h3><div class="scroll"><table style="margin-top:8px"><thead><tr><th>الصنف</th><th>المبيع</th><th>السعر</th><th>الهامش</th></tr></thead><tbody>
+      ${items.slice(0, 6).map(([nm, pop, m, pr]) => `<tr><td>${esc(nm)}</td><td class="num">${n0(pop)}</td><td class="num">${n0(pr)} ر.س</td><td><span class="pill ${m >= 60 ? 'g' : m >= 50 ? 'y' : 'r'}">${n0(m)}٪</span></td></tr>`).join('')}</tbody></table></div></div>
+  </div>`;
+};
+
+V.waste = () => {
+  const bs = selBrands();
+  const W = WASTE.filter((w) => bs.includes(BK[w.b])).sort((a, b) => b.v - a.v);
+  const ST = STOCK.filter((s) => bs.includes(BK[s.b])).sort((a, b) => daysLeft(a) - daysLeft(b));
+  const byWhy = Object.keys(WHY).map((r) => ({ l: WHY[r], v: sum(W.filter((w) => w.r === r), (w) => w.v), c: { over: '#C0392B', prep: '#C07A2C', store: '#2F78C4', expire: '#7A6A5C' }[r] })).filter((x) => x.v);
+  const red = ST.filter((s) => stockState(s) === 'r').length;
+  return `<div class="hello"><div><p class="mute">الوكيل يحسب الهدر كل ليلة، ويتوقع متى يخلص كل صنف</p><h1>الهدر والمخزون</h1></div>
+    <button class="btn cu" data-po>${I('cart')}جهّز طلب شراء${red ? ` (${n0(red)} عاجل)` : ''}</button></div>
+  <div class="grid g3">
+    <div class="card"><h3>الهدر أمس حسب المطعم</h3><p class="mute sm" style="margin-bottom:14px">كنسبة من المبيعات. الخط = حدك (${n0(S.set.wasteLimit)}٪)</p>
+      ${hbars(bs.map((b) => ({ l: b.n, v: +(b.w / b.s * 100).toFixed(1), c: b.c, sw: 1, sub: `${n0(b.w)} ر.س` })), { max: 8, limit: S.set.wasteLimit, fmt: (v) => `${n(v)}٪` })}</div>
+    <div class="card"><h3>ليش انهدر؟</h3><p class="mute sm" style="margin-bottom:14px">أسباب الهدر أمس</p>
+      <div class="donut">${donut(byWhy.map((x) => ({ label: x.l, v: x.v, color: x.c })), 120)}<div class="legend" style="flex-direction:column;gap:6px">${byWhy.map((x) => `<span><i class="sw" style="background:${x.c}"></i>${x.l} · ${n0(x.v)} ر.س</span>`).join('')}</div></div></div>
+    <div class="card"><h3>اتجاه الهدر آخر ٧ أيام</h3>${lineChart(bs.map((b) => ({ name: b.n, color: b.c, values: b.wasteTrend })), [...Array(7)].map((_, i) => dshort(DATES[7 + i])), { h: 200, yfmt: (v) => n(v), unit: '٪' })}</div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>أكبر بنود الهدر</h3><div class="scroll"><table style="margin-top:8px"><thead><tr><th>الصنف</th><th>المطعم</th><th>القيمة</th><th>السبب</th></tr></thead><tbody>
+      ${W.slice(0, 8).map((w) => `<tr><td><b>${esc(w.i)}</b></td><td><span class="row" style="gap:6px"><i class="sw" style="background:${BK[w.b].c}"></i>${BK[w.b].n}</span></td><td class="num">${n0(w.v)} ر.س</td><td class="sm mute">${esc(w.why)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h3>المخزون: متى يخلص؟</h3><p class="mute sm">حسب استهلاك آخر ١٤ يوم ومدة توصيل المورد</p><div class="scroll"><table style="margin-top:8px"><thead><tr><th>الصنف</th><th>الموجود</th><th>يكفي</th><th style="width:30%"></th></tr></thead><tbody>
+      ${ST.map((s) => { const d = daysLeft(s), stt = stockState(s); return `<tr><td><b>${esc(s.i)}</b><div class="xs mute">${BK[s.b].n} · ${esc(s.sup)}</div></td><td class="num">${n(s.l)} ${s.u}</td><td><span class="pill ${stt}">${fmtDays(d)}</span></td><td><div class="bar"><i style="width:${Math.min(100, d / 10 * 100)}%;background:var(--${stt === 'r' ? 'bad' : stt === 'y' ? 'warn' : 'good'})"></i></div></td></tr>`; }).join('')}</tbody></table></div></div>
+  </div>`;
+};
+
+let mb = 'qaf';
+V.menu = () => {
+  if (S.brand !== 'all') mb = S.brand;
+  const items = MENU[mb];
+  const avgP = sum(items, (i) => i[1]) / items.length, avgM = sum(items, (i) => i[2]) / items.length;
+  const q = (p, m) => (p >= avgP ? (m >= avgM ? 'star' : 'horse') : (m >= avgM ? 'puzzle' : 'dog'));
+  const Q = { star: ['نجم', 'g', 'خلّه بارز في المنيو والتطبيقات'], horse: ['خيل عمل', 'y', 'يبيع زين بس هامشه قليل: راجع الوصفة أو السعر'], puzzle: ['لغز', 'y', 'ربحه عالي ومبيعه قليل: صوّره وروّج له'], dog: ['ضعيف', 'r', 'قليل البيع والربح: مرشح للإزالة'] };
+  const cnt = { star: 0, horse: 0, puzzle: 0, dog: 0 }; items.forEach(([, p, m]) => cnt[q(p, m)]++);
+  const c = BK[mb].c;
+  // scatter (RTL: popularity grows to the left)
+  const Wd = 620, H = 380, pad = 44, xmin = 0, xmax = 105, ymin = 30, ymax = 85;
+  const x = (v) => Wd - pad - (v - xmin) / (xmax - xmin) * (Wd - 2 * pad), y = (v) => H - pad - (v - ymin) / (ymax - ymin) * (H - 2 * pad);
+  let s = `<rect x="${pad}" y="${pad}" width="${x(avgP) - pad}" height="${y(avgM) - pad}" fill="var(--good2)" opacity=".7"/>`;
+  s += `<line x1="${x(avgP)}" y1="${pad}" x2="${x(avgP)}" y2="${H - pad}" stroke="var(--line)" stroke-width="2"/><line x1="${pad}" y1="${y(avgM)}" x2="${Wd - pad}" y2="${y(avgM)}" stroke="var(--line)" stroke-width="2"/>`;
+  s += `<text x="${pad + 8}" y="${pad + 18}" font-weight="600">⭐ نجوم</text><text x="${Wd - pad - 8}" y="${pad + 18}" text-anchor="end" font-weight="600">🧩 ألغاز</text><text x="${pad + 8}" y="${H - pad - 10}" font-weight="600">🐎 خيول عمل</text><text x="${Wd - pad - 8}" y="${H - pad - 10}" text-anchor="end" font-weight="600">ضعيفة</text>`;
+  s += `<text x="${Wd / 2}" y="${H - 12}" text-anchor="middle">← الشعبية (المبيع بالأسبوع)</text><text x="${Wd - 14}" y="${H / 2}" text-anchor="middle" transform="rotate(90 ${Wd - 14} ${H / 2})">الهامش ٪ →</text>`;
+  items.forEach(([nm, p, m, pr]) => { s += `<circle cx="${x(p)}" cy="${y(m)}" r="9" fill="${c}" stroke="var(--card)" stroke-width="2" data-tip="<b>${esc(nm)}</b><br>المبيع ${n0(p)} · الهامش ${n0(m)}٪ · ${n0(pr)} ر.س"/><text x="${x(p) - 13}" y="${y(m) + 4}" text-anchor="end" style="fill:var(--ink)">${esc(nm)}</text>`; });
+  return `<div class="hello"><div><p class="mute">طريقة Kasavana و Smith: كل صنف حسب شعبيته وربحه. يتحدث كل أسبوع.</p><h1>هندسة المنيو</h1></div>${brandPick(mb, 'mb', false)}</div>
+  <div class="grid g4" style="margin-bottom:16px">${Object.entries(Q).map(([k, [nm, cl, tp]]) => `<div class="card kpi"><div class="l"><span class="pill ${cl}">${nm}</span></div><div class="v num">${n0(cnt[k])} <small>أصناف</small></div><div class="d mute xs">${tp}</div></div>`).join('')}</div>
+  <div class="grid g3"><div class="card span2"><h3>مصفوفة المنيو · ${BK[mb].n}</h3><svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="مصفوفة المنيو">${s}</svg></div>
+    <div class="card"><h3>وش أسوي بكل صنف؟</h3><div class="scroll"><table style="margin-top:8px"><tbody>
+    ${items.slice().sort((a, b) => b[1] - a[1]).map(([nm, p, m, pr]) => { const k = q(p, m); return `<tr><td><b>${esc(nm)}</b><div class="xs mute">${Q[k][2]}</div></td><td><span class="pill ${Q[k][1]}">${Q[k][0]}</span><div class="xs mute num" style="margin-top:4px">${n0(m)}٪ · ${n0(pr)} ر.س</div></td></tr>`; }).join('')}</tbody></table></div></div></div>`;
+};
+
+let rb = 'qaf', map;
+V.rivals = (arg) => {
+  if (BK[arg]) rb = arg; else if (S.brand !== 'all') rb = S.brand;
+  const R0 = RIV[rb], b = BK[rb];
+  const all = [[b.n + ' (أنتم)', ...R0.at, R0.r, R0.c, 'مطعمكم', true], ...R0.L].sort((a, c) => c[3] - a[3] || c[4] - a[4]);
+  const better = R0.L.filter((r) => r[3] > R0.r).length;
+  setTimeout(() => drawMap(rb), 0);
+  return `<div class="hello"><div><p class="mute">لقطة حقيقية من قوقل ماب · ١٦ ديسمبر ٢٠٢٦ · ${n0(sum(Object.values(RIV), (r) => r.L.length))} منافس</p><h1>المنافسون</h1></div>${brandPick(rb, 'rb', false)}</div>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="card kpi"><div class="l">تقييمكم</div><div class="v num">${n(R0.r)} <small>/ ٥</small></div><div class="d">${stars(R0.r)}</div></div>
+    <div class="card kpi"><div class="l">ترتيبكم</div><div class="v num">${n0(all.findIndex((x) => x[6]) + 1)} <small>من ${n0(all.length)}</small></div><div class="d mute">${n0(better)} منافس تقييمه أعلى</div></div>
+    <div class="card kpi"><div class="l">مراجعاتكم</div><div class="v num">${n0(R0.c)}</div><div class="d mute">أكثر منافس: ${n0(Math.max(...R0.L.map((r) => r[4])))}</div></div>
+    <div class="card kpi"><div class="l">آخر تحديث</div><div class="v" style="font-size:19px">١٦ ديسمبر</div><div class="d mute">التحديث التلقائي في المرحلة ٣</div></div>
+  </div>
+  <div class="grid g3"><div class="card span2"><div class="hd"><h3>الخريطة</h3><div class="legend"><span><i class="sw" style="background:${b.c}"></i>${b.n}</span><span><i class="sw" style="background:#7A6A5C"></i>منافس</span></div></div><div id="map" role="region" aria-label="خريطة المنافسين"></div></div>
+    <div class="card"><h3>وش يقول الزبائن عنكم</h3><p class="sm" style="margin-top:10px"><b class="up">يمدحون:</b> ${R0.good.join('، ')}</p><p class="sm" style="margin-top:6px"><b class="down">يشتكون من:</b> ${R0.bad.join('، ')}</p>
+      <hr><h3>نصيحة الوكيل</h3><p class="sm" style="margin-top:6px">${esc(R0.tip)}</p>
+      <button class="btn ghost sm" style="margin-top:12px" data-q="قارن ${b.n} بالمنافسين" data-go="1">${I('chat')}اسأل الوكيل عن ${b.n}</button></div></div>
+  <div class="card" style="margin-top:16px"><h3>الترتيب</h3><div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>المكان</th><th>التقييم</th><th>المراجعات</th><th class="hide-s">ملاحظة</th></tr></thead><tbody>
+    ${all.map((r, i) => `<tr style="${r[6] ? 'background:var(--cu2)' : ''}"><td class="num">${n0(i + 1)}</td><td><b>${esc(r[0])}</b></td><td><span class="row" style="gap:6px"><b class="num">${n(r[3])}</b>${stars(r[3])}</span></td><td class="num">${n0(r[4])}</td><td class="sm mute hide-s">${esc(r[5])}</td></tr>`).join('')}</tbody></table></div></div>`;
+};
+function drawMap(k) {
+  const el = $('#map'); if (!el) return;
+  if (!window.L) { el.innerHTML = '<div class="empty">الخريطة تحتاج إنترنت. الترتيب تحت يعرض نفس البيانات.</div>'; if (document.readyState !== 'complete') addEventListener('load', () => drawMap(k), { once: true }); return; }
+  if (map) { map.remove(); map = null; }
+  const R0 = RIV[k], b = BK[k];
+  map = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const icon = (c, t) => L.divIcon({ className: '', html: `<div class="mk" style="background:${c}"><b>${t}</b></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
+  const pts = [R0.at];
+  L.marker(R0.at, { icon: icon(b.c, n(R0.r)), zIndexOffset: 1000 }).addTo(map).bindPopup(`<b>${b.n}</b><br>${n(R0.r)} ★ · ${n0(R0.c)} مراجعة`);
+  R0.L.forEach(([nm, la, ln, r, c, note]) => { pts.push([la, ln]); L.marker([la, ln], { icon: icon('#7A6A5C', n(r)) }).addTo(map).bindPopup(`<b>${esc(nm)}</b><br>${n(r)} ★ · ${n0(c)} مراجعة<br><small>${esc(note)}</small>`); });
+  map.fitBounds(pts, { padding: [30, 30] });
+}
+
+V.reviews = () => {
+  const bs = selBrands();
+  const asp = ['الأكل', 'الخدمة', 'السعر', 'المكان'];
+  const rv = REVIEWS.filter((r) => bs.includes(BK[r.b]));
+  return `<div class="hello"><div><p class="mute">الوكيل يقرأ كل مراجعة ويقسمها على مواضيع (تحليل المشاعر حسب الجانب)</p><h1>صوت الزبون</h1></div></div>
+  <div class="grid g2"><div class="card"><h3>نسبة الكلام الإيجابي حسب الموضوع</h3><p class="mute sm" style="margin-bottom:12px">عينة تجريبية · تتحدث مع كل مراجعة جديدة</p>
+    <div class="scroll"><table><thead><tr><th>المطعم</th>${asp.map((a) => `<th>${a}</th>`).join('')}</tr></thead><tbody>
+    ${bs.map((b) => `<tr><td><span class="row" style="gap:8px"><i class="sw" style="background:${b.c}"></i><b>${b.n}</b></span></td>${b.aspects.map((v) => `<td><span class="pill ${v >= 80 ? 'g' : v >= 65 ? 'y' : 'r'}">${n0(v)}٪</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="sm" style="margin-top:12px">أضعف نقطة: <b>${(() => { let lo = [101]; bs.forEach((b) => b.aspects.forEach((v, i) => { if (v < lo[0]) lo = [v, b.n, asp[i]]; })); return `${lo[2]} في ${lo[1]} (${n0(lo[0])}٪)`; })()}</b></p></div>
+    <div class="card"><h3>آخر المراجعات</h3><p class="mute sm">أمثلة توضيحية بصياغتنا للعرض</p>
+    ${rv.map((r) => `<div class="rv"><div><div class="row" style="gap:8px"><i class="sw" style="background:${BK[r.b].c}"></i><b class="sm">${BK[r.b].n}</b>${stars(r.s)}</div><p class="sm" style="margin-top:4px">${esc(r.t)}</p>
+      <div class="row wrap" style="gap:6px;margin-top:6px">${r.a.map((t) => `<span class="pill ${t.endsWith('+') ? 'g' : 'r'}">${({ food: 'الأكل', service: 'الخدمة', price: 'السعر', place: 'المكان' })[t.slice(0, -1)]} ${t.endsWith('+') ? '👍' : '👎'}</span>`).join('')}</div></div><span class="xs mute">${r.d}</span></div>`).join('')}</div></div>`;
+};
+
+V.ask = () => `<div class="hello"><div><p class="mute">اسأل بالعامية عن أي مطعم، والوكيل يرد من بياناتكم</p><h1>اسأل الوكيل</h1></div>${S.chat.length ? '<button class="btn ghost sm" data-clearchat>محادثة جديدة</button>' : ''}</div>
+  <div class="card chat"><div class="chips">${['ليش أزور نازل؟', 'وش أكثر صنف يخسرني؟', 'جهز طلبات الشراء', 'قارن قاف بالمنافسين', 'كيف نوفر في هدر كينزو؟', 'وش وضع سولو والاشتراكات؟', 'كم يكلف الوكيل؟'].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join('')}</div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <form class="composer" id="askf"><input id="qin" placeholder="اكتب سؤالك… مثلًا: كم بعنا أمس في كينزو؟" autocomplete="off" aria-label="سؤالك"><button class="btn cu" aria-label="أرسل">${I('send')}</button></form></div>`;
+function drawMsgs() {
+  const log = $('#log'); if (!log) return;
+  const ai = (t) => `<div class="bub ai"><div class="who"><img src="assets/icons/logo.svg" alt="">نبض هافن</div>${esc(t)}</div>`;
+  log.innerHTML = (S.chat.length ? '' : ai('هلا أبو تميم. أنا وكيل هافن. أقدر أشرح لك أرقام أمس، ليش صنف يخسر، وش يسوون المنافسين، وأجهّز لك طلبات الشراء. وش تبي تعرف؟')) +
+    S.chat.map(([w, t]) => w === 'me' ? `<div class="bub me">${esc(t)}</div>` : ai(t)).join('');
+  log.scrollTop = log.scrollHeight;
+}
+function answer(q) {
+  const hit = ANS.find(([re]) => re.test(q)); if (hit) return hit[1];
+  const b = BRANDS.find((x) => q.includes(x.n) || q.includes(x.n.split(' ')[0]));
+  if (b) return `${b.n} أمس: ${n0(b.s)} ر.س مبيعات من ${n0(b.o)} طلب (${n(pct(b.s, b.p))}٪ عن الأسبوع الماضي).\nتكلفة الطعام ${n0(b.fc)}٪، والهدر ${n0(b.w)} ر.س (${n(b.w / b.s * 100)}٪).\nتقييم قوقل ${n(RIV[b.k].r)} من ${n0(RIV[b.k].c)} مراجعة.`;
+  return 'في النسخة التجريبية أجاوب من أسئلة جاهزة. جرّب: «ليش أزور نازل؟» أو «جهز طلبات الشراء».\nبعد ربط Claude وفودكس أجاوب أي سؤال من أرقامكم الحقيقية، وأوضح من وين جبت كل رقم.';
+}
+function ask(q) {
+  q = (q || '').trim(); if (!q) return;
+  S.chat.push(['me', q]); save(); drawMsgs();
+  const log = $('#log'); log.insertAdjacentHTML('beforeend', '<div class="bub ai typing" id="typing"><i></i><i></i><i></i></div>'); log.scrollTop = log.scrollHeight;
+  setTimeout(() => { S.chat.push(['ai', answer(q)]); save(); drawMsgs(); }, 650);
+}
+
+V.report = () => {
+  const s = sum(BRANDS, (b) => sum(b.series.slice(7), (x) => x)), p = sum(BRANDS, (b) => sum(b.series.slice(0, 7), (x) => x));
+  const w = sum(BRANDS, (b) => b.w) * 7;
+  const ok = DECISIONS.filter((d) => S.dec[d.id] === 'ok');
+  return `<div class="report"><div class="row between noprint" style="margin-bottom:14px"><p class="mute">يوصلك كل أحد الساعة ٨ الصبح على واتساب والإيميل</p><button class="btn" data-print>${I('print')}اطبع أو احفظ PDF</button></div>
+  <div class="card"><div class="rh"><img src="assets/icons/logo.svg" alt=""><div class="grow"><h1>التقرير الأسبوعي</h1><p class="mute">هافن للضيافة · الأسبوع المنتهي ${DATES[13].toLocaleDateString('ar-SA', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div><span class="pill y">بيانات تجريبية</span></div>
+    <div class="grid g4"><div><div class="mute sm">المبيعات</div><b style="font-size:22px" class="num">${n0(s)} ر.س</b><div class="sm ${s >= p ? 'up' : 'down'}">${s >= p ? '▲' : '▼'} ${n(Math.abs(pct(s, p)))}٪</div></div>
+      <div><div class="mute sm">الهدر التقديري</div><b style="font-size:22px" class="num">${n0(w)} ر.س</b><div class="sm mute">${n(w / s * 100)}٪ من المبيعات</div></div>
+      <div><div class="mute sm">قرارات اعتمدتها</div><b style="font-size:22px" class="num">${n0(ok.length)} من ${n0(DECISIONS.length)}</b><div class="sm up">توفير ${n0(sum(ok, (d) => d.save))} ر.س/شهر</div></div>
+      <div><div class="mute sm">متوسط التقييم</div><b style="font-size:22px" class="num">${n(sum(BRANDS, (b) => RIV[b.k].r * RIV[b.k].c) / sum(BRANDS, (b) => RIV[b.k].c))} ★</b><div class="sm mute">٤ مطاعم</div></div></div>
+    <hr><h3>المبيعات حسب المطعم</h3>${lineChart(BRANDS.map((b) => ({ name: b.n, color: b.c, values: b.series })), DATES.map(dshort), { h: 200 })}
+    <div class="legend" style="margin-top:6px">${BRANDS.map((b) => `<span><i class="sw" style="background:${b.c}"></i>${b.n}</span>`).join('')}</div>
+    <hr><div class="grid g2"><div><h3>أهم ٣ أشياء صارت</h3><ol class="sm" style="padding-inline-start:20px;margin:8px 0 0">
+      <li>كينزو تجاوز حد الهدر ٥ أيام متتالية، وسببه الأرز المطبوخ آخر الليل.</li><li>أزور نزل في طلبات التوصيل المسائية، والمنافسين يضغطون بكومبو أرخص.</li><li>سولو حافظ على أعلى تقييم في السوق (٤٫٨).</li></ol></div>
+      <div><h3>أولويات الأسبوع الجاي</h3><ol class="sm" style="padding-inline-start:20px;margin:8px 0 0"><li>تطبيق جدول الطبخ الجديد في كينزو وقياس الهدر يوميًا.</li><li>تجربة كومبو مسائي في أزور لمدة أسبوعين.</li><li>تسعير «سبانش لاتيه بارد» في قاف.</li></ol></div></div>
+    <hr><h3>المنافسون</h3><p class="sm" style="margin-top:6px">${BRANDS.map((b) => `${b.n}: ${n(RIV[b.k].r)} مقابل أعلى منافس ${n(Math.max(...RIV[b.k].L.map((r) => r[3])))}`).join(' · ')}</p>
+    <p class="xs mute" style="margin-top:16px">أُعد هذا التقرير آليًا بواسطة نبض هافن. أرقام التشغيل تجريبية، وبيانات المنافسين من قوقل ماب.</p></div></div>`;
+};
+
+V.settings = () => {
+  const st = { on: ['g', 'متصل'], files: ['y', 'ملفات'], demo: ['y', 'لقطة'], off: ['r', 'غير متصل'] };
+  const rules = [['orders', 'طلبات الشراء تحتاج موافقتي'], ['prices', 'تغيير الأسعار يحتاج موافقتي'], ['staff', 'الرسائل للمشرفين تحتاج موافقتي'], ['guests', 'الرسائل التسويقية للزبائن تحتاج موافقتي']];
+  return `<div class="hello"><div><p class="mute">كل شيء هنا يتغير فورًا في التطبيق</p><h1>الإعدادات والربط</h1></div></div>
+  <div class="grid g2"><div class="stack">
+    <div class="card"><h3>أهدافك</h3><p class="mute sm">الألوان الحمراء والخضراء في كل الصفحات تتبع هذي الأرقام</p>
+      <div class="field" style="margin-top:14px"><label for="fc">هدف تكلفة الطعام: <b id="fcv">${n0(S.set.fcTarget)}٪</b></label><input id="fc" type="range" min="20" max="40" value="${S.set.fcTarget}" data-set="fcTarget"></div>
+      <div class="field" style="margin-top:14px"><label for="wl">حد الهدر المقبول: <b id="wlv">${n0(S.set.wasteLimit)}٪</b></label><input id="wl" type="range" min="2" max="8" step="0.5" value="${S.set.wasteLimit}" data-set="wasteLimit"></div></div>
+    <div class="card"><h3>الموجز الصباحي</h3>
+      <div class="setrow"><div class="grow"><b class="sm">وقت الإرسال</b><div class="xs mute">على واتساب</div></div><select id="bt" data-set="brief" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${['05:30', '06:00', '06:30', '07:00', '08:00'].map((t) => `<option ${t === S.set.brief ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="setrow"><div class="grow"><b class="sm">يوصل لكم</b><div class="xs mute">أنت + مشرفي الفروع</div></div><select data-set="people" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">${[1, 3, 6, 8].map((p) => `<option value="${p}" ${p == S.set.people ? 'selected' : ''}>${n0(p)} أشخاص</option>`).join('')}</select></div></div>
+    <div class="card"><h3>حدود الوكيل</h3><p class="mute sm">في البداية كل شيء يحتاج موافقتك. الوكيل ما يدفع ولا يطلب ولا ينشر بنفسه.</p>
+      ${rules.map(([k, t]) => `<div class="setrow"><span class="grow sm">${t}</span><label class="toggle"><input type="checkbox" data-rule="${k}" ${S.set.rules[k] ? 'checked' : ''} aria-label="${t}"></label></div>`).join('')}</div>
+  </div><div class="stack">
+    <div class="card"><h3>الربط</h3><p class="mute sm" style="margin-bottom:6px">المفاتيح تكتبها أنت في إعدادات السيرفر. ما تنرسل في المحادثة أبدًا.</p>
+      ${CONNECT.map((c) => `<div class="setrow conn"><span class="lg">${c.n[0]}</span><div class="grow"><b class="sm">${c.n}</b><div class="xs mute">${c.d} · ${c.note}</div></div><span class="pill ${st[c.st][0]}">${st[c.st][1]}</span></div>`).join('')}</div>
+    <div class="card"><h3>المظهر</h3><div class="setrow"><span class="grow sm">الوضع</span><div class="seg">${[['light', 'فاتح'], ['dark', 'ليلي']].map(([k, t]) => `<button data-theme-set="${k}" aria-pressed="${(document.documentElement.dataset.theme || 'light') === k}">${t}</button>`).join('')}</div></div>
+      <div class="setrow"><div class="grow"><b class="sm">ثبّت التطبيق</b><div class="xs mute">في الآيفون والآيباد: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»</div></div><button class="btn ghost sm" data-install>${I('check')}ثبّت</button></div>
+      <div class="setrow"><span class="grow sm">إعادة بيانات التجربة من البداية</span><button class="btn ghost sm" data-reset>إعادة</button></div></div>
+    <p class="xs mute">Haven Pulse ${VERSION} · نسخة تجريبية للعرض · هافن للضيافة، الطائف</p>
+  </div></div>`;
+};
+
+V.how = () => {
+  const cols = ['#C07A2C', '#4285F4', '#25D366', '#7A6A5C'];
+  const mx = Math.max(...PLANS.map((p) => sum(p.v, (x) => x)));
+  return `<div class="hello"><div><p class="mute">خمس طبقات بسيطة، والتكلفة من قوائم الأسعار الرسمية (ديسمبر ٢٠٢٦)</p><h1>كيف يشتغل الوكيل</h1></div></div>
+  <div class="card"><img src="assets/framework.png" alt="مخطط طبقات نبض هافن الخمس" style="width:100%;border-radius:12px;display:block"></div>
+  <div class="grid g2" style="margin-top:16px"><div class="card"><h3>الطبقات الخمس</h3><ol class="layers sm" style="padding-inline-start:20px;margin:10px 0 0">
+    <li><b>يجمع:</b> فودكس (مبيعات ومخزون ووصفات)، قوقل ماب (تقييمات)، شيت أسعار المنافسين، نماذج الموارد البشرية، وخبرتك.</li>
+    <li><b>ينظف ويخزن:</b> يوحد أسماء الأصناف، يربط كل صنف بتكلفة وصفته، ويحفظ التاريخ.</li>
+    <li><b>يفكر:</b> Claude بثلاث أحجام: Haiku للمهام البسيطة، Sonnet للموجز والأسئلة، Opus للتقرير الأسبوعي. والحسابات البسيطة كود عادي.</li>
+    <li><b>يقرر:</b> كل ملاحظة تصير بطاقة قرار مرتبة حسب الفلوس اللي توفرها، وأنت تعتمد أو ترفض.</li>
+    <li><b>يبلّغ وينفذ:</b> موجز ٦ الصبح، تنبيهات عاجلة، تقرير كل أحد، ولوحة على الجوال والآيباد.</li></ol></div>
+    <div class="card"><h3>المراحل</h3><div class="tl" style="margin-top:12px">
+      <div class="st now"><b class="sm">١ · الأسبوع ١–٢</b><p class="xs mute">أول تقارير حقيقية من ملفات فودكس: الهدر وتكلفة الأصناف ومقارنة الفروع</p></div>
+      <div class="st"><b class="sm">٢ · الأسبوع ٣–٤</b><p class="xs mute">السيرفر، والموجز على واتساب، والاعتماد بالرد</p></div>
+      <div class="st"><b class="sm">٣ · الشهر ٢</b><p class="xs mute">رصد المنافسين التلقائي وشيت أسعار المنافسين</p></div>
+      <div class="st"><b class="sm">٤ · الشهر ٣</b><p class="xs mute">ربط فودكس المباشر، طلبات الشراء، الحجوزات والكاميرات</p></div></div></div></div>
+  <div class="card" style="margin-top:16px"><div class="hd"><div><h3>تكلفة تشغيل الوكيل بالشهر</h3><p class="mute sm">ريال سعودي · 1 دولار = 3.75 ريال</p></div><div class="legend">${['Claude', 'قوقل', 'واتساب', 'السيرفر'].map((t, i) => `<span><i class="sw" style="background:${cols[i]}"></i>${t}</span>`).join('')}</div></div>
+    ${PLANS.map((p) => { const t = sum(p.v, (x) => x); return `<div style="margin-bottom:14px"><div class="row between sm"><span><b>${p.n}</b> <span class="mute xs">· ${p.s}</span> ${p.rec ? '<span class="pill g">ننصح فيها</span>' : ''}</span><b class="num">${n0(t)} ر.س</b></div>
+      <div class="bar" style="height:14px;margin-top:6px;display:flex;background:var(--card2)">${p.v.map((v, i) => `<i style="width:${v / mx * 100}%;background:${cols[i]};border-radius:0" data-tip="${['Claude', 'قوقل', 'واتساب', 'السيرفر'][i]}: ${n0(v)} ر.س"></i>`).join('')}</div></div>`; }).join('')}
+    <p class="xs mute">الأسعار تتغير. نراجعها قبل كل مرحلة. التفاصيل في الورقة البحثية وملف التكلفة.</p></div>`;
+};
+
+/* =================================================================== router */
+const view = $('#view');
+let cur = '';
+function navHTML() {
+  const pc = pending().length;
+  const groups = {}; R.forEach((r) => (groups[r[3]] = groups[r[3]] || []).push(r));
+  $('#sidenav').innerHTML = Object.entries(groups).map(([g, rs]) => `<div class="grp">${g}</div>` + rs.map(([k, t, ic]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${I(ic)}<span>${t}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('')).join('');
+  $('#bottomnav').innerHTML = BOTTOM.map((k) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${I(RK[k][2])}<span>${{ home: 'اليوم', brief: 'الموجز', rivals: 'المنافسون', ask: 'الوكيل' }[k]}</span>${k === 'brief' && pc ? `<span class="badge">${n0(pc)}</span>` : ''}</a>`).join('') +
+    `<button data-more ${BOTTOM.includes(cur) ? '' : 'aria-current="page"'}>${I('more')}<span>المزيد</span></button>`;
+  $('#brandseg').innerHTML = BRANDS.length ? `<button data-brand="all" aria-pressed="${S.brand === 'all'}">كل المطاعم</button>` + BRANDS.map((b) => `<button data-brand="${b.k}" aria-pressed="${S.brand === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('') : '';
+  $('#bellBtn').innerHTML = I('bell') + (pc ? `<span class="badge">${n0(pc)}</span>` : '');
+  $('#themeBtn').innerHTML = I(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
+}
+function route() {
+  const [k, arg] = location.hash.slice(1).split('/');
+  cur = RK[k] ? k : 'home';
+  const r = RK[cur];
+  $('#ttl').innerHTML = `${r[1]}<small>${S.brand === 'all' ? 'كل المطاعم' : BK[S.brand].n} · أمس ${DATES[13].toLocaleDateString('ar-SA', { day: 'numeric', month: 'long' })}</small>`;
+  document.title = `${r[1]} · Haven Pulse`;
+  navHTML();
+  if (map && cur !== 'rivals') { map.remove(); map = null; }
+  view.innerHTML = V[cur](arg);
+  view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
+  if (cur === 'ask') drawMsgs();
+  scrollTo({ top: 0 });
+}
+const rerender = () => { const y = scrollY; route(); scrollTo({ top: y }); };
+
+/* =================================================================== events */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,[data-more]'); if (!t) return;
+  const d = t.dataset;
+  if (d.brand) { S.brand = d.brand; save(); rerender(); return; }
+  if (d.bpick) { location.hash = 'branches/' + d.bpick; return; }
+  if (d.mb) { mb = d.mb; rerender(); return; }
+  if (d.rb) { location.hash = 'rivals/' + d.rb; return; }
+  if (d.ok || d.no || d.later) { const id = d.ok || d.no || d.later; S.dec[id] = d.ok ? 'ok' : d.no ? 'no' : 'later'; save(); rerender(); toast(d.ok ? 'اعتمدته. الوكيل يجهّز الإجراء ويرسله للمشرف (تجريبي)' : d.no ? 'تم الرفض. الوكيل يتعلم من قرارك' : 'أجلته لموجز بكرة'); return; }
+  if (d.okall !== undefined) { pending().filter((x) => S.brand === 'all' || x.b === S.brand).forEach((x) => (S.dec[x.id] = 'ok')); save(); rerender(); toast('اعتمدت كل القرارات'); return; }
+  if (d.undo) { delete S.dec[d.undo]; save(); rerender(); return; }
+  if (d.sendtest !== undefined) { toast('في النسخة الحقيقية توصلك على واتساب خلال ثواني'); return; }
+  if (d.q) { if (d.go) { location.hash = 'ask'; setTimeout(() => ask(d.q), 50); } else ask(d.q); return; }
+  if (d.clearchat !== undefined) { S.chat = []; save(); rerender(); return; }
+  if (d.print !== undefined) { print(); return; }
+  if (d.po !== undefined) { openPO(); return; }
+  if (d.poSend !== undefined) { S.po = true; save(); closeOverlay(); toast('انرسلت المسودات للمشرفين يعتمدونها (تجريبي)'); return; }
+  if (d.more !== undefined) { openMore(); return; }
+  if (d.themeSet) { setTheme(d.themeSet); rerender(); return; }
+  if (d.install !== undefined) { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } else toast('في الآيفون: زر المشاركة ← إضافة إلى الشاشة الرئيسية'); return; }
+  if (d.reset !== undefined) { ['dec', 'chat', 'set', 'po', 'brand'].forEach((k) => { try { localStorage.removeItem('hp.' + k); } catch (er) { /* ignore */ } }); location.hash = 'home'; location.reload(); return; }
+});
+$('#themeBtn').addEventListener('click', () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); rerender(); });
+$('#bellBtn').addEventListener('click', openBell);
+view.addEventListener('submit', (e) => { e.preventDefault(); const i = $('#qin'); ask(i.value); i.value = ''; i.focus(); });
+view.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.set === 'fcTarget') { S.set.fcTarget = +t.value; $('#fcv').textContent = n0(t.value) + '٪'; save(); }
+  if (t.dataset.set === 'wasteLimit') { S.set.wasteLimit = +t.value; $('#wlv').textContent = n(t.value) + '٪'; save(); }
+});
+view.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.set === 'brief') { S.set.brief = t.value; save(); toast('الموجز يوصلك الساعة ' + t.value); }
+  if (t.dataset.set === 'people') { S.set.people = +t.value; save(); }
+  if (t.dataset.rule) { S.set.rules[t.dataset.rule] = t.checked; save(); toast(t.checked ? 'صار يحتاج موافقتك' : 'تنبيه: الوكيل بيسوي هذا بدون ما يسألك (تجريبي)'); }
+});
+function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('theme', t); try { localStorage.setItem('hp.theme', t); } catch (e) { /* ignore */ } document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#100C09' : '#3B2A20'; }
+
+function openPO() {
+  const need = STOCK.filter((s) => stockState(s) !== 'g').map((s) => ({ ...s, q: Math.ceil(s.use * 7 - s.l + s.use * s.lead) }));
+  const bySup = {}; need.forEach((x) => (bySup[x.sup] = bySup[x.sup] || []).push(x));
+  overlay(`<div class="row between"><h2>مسودات طلبات الشراء</h2><button class="ibtn" data-close aria-label="إغلاق">${I('x')}</button></div>
+    <p class="mute sm" style="margin:6px 0 14px">الكمية = تكفي أسبوع + مدة التوصيل. ما ينرسل شيء للموردين إلا بموافقة المشرف.</p>
+    ${Object.entries(bySup).map(([sup, xs]) => `<div class="card flat" style="margin-bottom:10px;padding:14px"><b>${esc(sup)}</b><table style="margin-top:6px"><tbody>${xs.map((x) => `<tr><td>${esc(x.i)}<div class="xs mute">${BK[x.b].n} · يكفي ${fmtDays(daysLeft(x))}</div></td><td class="num" style="text-align:end"><b>${n0(x.q)} ${x.u}</b></td><td><span class="pill ${stockState(x)}">${stockState(x) === 'r' ? 'عاجل' : 'قريب'}</span></td></tr>`).join('')}</tbody></table></div>`).join('')}
+    <div class="row" style="margin-top:14px"><button class="btn ok grow" data-po-send>${I('send')}أرسلها للمشرفين يعتمدونها</button><button class="btn ghost" data-close>لاحقًا</button></div>`);
+}
+function openBell() {
+  const st = STOCK.filter((s) => stockState(s) === 'r');
+  const items = [...pending().map((d) => ({ c: BK[d.b].c, t: d.h, s: `${BK[d.b].n} · ${CAT[d.cat]}`, h: '#brief' })), ...st.map((s) => ({ c: 'var(--bad)', t: `${s.i} يخلص خلال ${fmtDays(daysLeft(s))}`, s: BK[s.b].n + ' · مخزون', h: '#waste' }))];
+  overlay(`<div class="row between" style="margin-bottom:12px"><h2>التنبيهات</h2><button class="ibtn" data-close aria-label="إغلاق">${I('x')}</button></div>
+    ${items.map((x) => `<a class="note" href="${x.h}" data-close style="text-decoration:none;background:var(--card2)"><i class="dt" style="background:${x.c}"></i><div><b class="sm">${esc(x.t)}</b><div class="xs mute">${x.s}</div></div></a>`).join('') || '<div class="empty">ما فيه تنبيهات ✓</div>'}`, 'drawer');
+}
+function openMore() {
+  overlay(`<div class="grab"></div><div class="seg" style="margin-bottom:10px">${`<button data-brand="all" aria-pressed="${S.brand === 'all'}">الكل</button>` + BRANDS.map((b) => `<button data-brand="${b.k}" aria-pressed="${S.brand === b.k}"><i class="sw" style="background:${b.c}"></i>${b.n}</button>`).join('')}</div>
+    ${R.filter((r) => !BOTTOM.includes(r[0])).map(([k, t, ic]) => `<a href="#${k}" data-close>${I(ic)}${t}</a>`).join('')}`, 'sheet');
+}
+
+let deferredPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+addEventListener('hashchange', () => { closeOverlay(); route(); });
+document.addEventListener('click', (e) => { if (e.target.closest('#ov [data-brand]')) closeOverlay(); });
+$('#ver').textContent = 'الإصدار ' + VERSION + ' · تجريبي';
+route();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

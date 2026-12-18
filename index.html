@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haven Pulse · نبض هافن</title>
+<meta name="description" content="Haven Pulse: وكيل تشغيل ذكي لمطاعم هافن للضيافة (قاف، أزور برقر، كينزو، سولو سالد). نسخة تجريبية للعرض.">
+<meta name="theme-color" content="#3B2A20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="نبض هافن">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="assets/app.css">
+<script>try{const t=localStorage.getItem('hp.theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="القائمة">
+    <div class="brand"><img src="assets/icons/logo.svg" alt=""><div><b>Haven Pulse</b><small>نبض هافن · وكيل التشغيل</small></div></div>
+    <nav id="sidenav"></nav>
+    <div class="foot">هافن للضيافة · الطائف<br><span id="ver"></span></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <img src="assets/icons/logo.svg" alt="" width="34" height="34" style="border-radius:9px" class="only-m" id="mlogo">
+      <div class="ttl" id="ttl"></div>
+      <div class="tools">
+        <div class="seg hide-m" id="brandseg" role="group" aria-label="اختيار المطعم"></div>
+        <button class="ibtn" id="themeBtn" aria-label="تبديل الوضع الليلي"></button>
+        <button class="ibtn" id="bellBtn" aria-label="التنبيهات"></button>
+      </div>
+    </header>
+    <div class="demo noprint" id="demo"><b>نسخة تجريبية</b><span>أرقام التشغيل تجريبية للعرض وتتبدل بأرقامكم بعد ربط فودكس. بيانات المنافسين حقيقية من قوقل ماب (١٦ ديسمبر ٢٠٢٦).</span></div>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="bottom" id="bottomnav" aria-label="التنقل"></nav>
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
