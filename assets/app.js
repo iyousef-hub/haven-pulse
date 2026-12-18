@@ -694,7 +694,7 @@ V.access = () => {
             <select data-u-brands="${u.id}" ${u.id === 'owner' ? 'disabled' : ''} aria-label="المطاعم">${Object.entries(scope).map(([k, t]) => `<option value="${k}" ${u.brands === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
             <button class="btn ghost sm" data-u-pin="${u.id}">${u.pinHash ? 'غيّر الرمز' : 'حط رمز'}</button>
             ${['owner', 'keeper'].includes(u.id) ? '' : `<button class="btn ghost sm" data-u-del="${u.id}" aria-label="حذف">${I('x')}</button>`}</div></div>
-        ${u.id === 'owner' ? '<span class="pill g">دايم</span>' : `<label class="toggle" title="يشوف الداشبورد"><input type="checkbox" data-u-dash="${u.id}" ${u.dash ? 'checked' : ''} aria-label="يشوف الداشبورد"></label>`}</div>`).join('')}
+        ${u.id === 'owner' ? '<span class="pill g" style="white-space:nowrap">دايم والدايم الله</span>' : `<label class="toggle" title="يشوف الداشبورد"><input type="checkbox" data-u-dash="${u.id}" ${u.dash ? 'checked' : ''} aria-label="يشوف الداشبورد"></label>`}</div>`).join('')}
       <form class="row" id="addUser" style="margin-top:12px;gap:8px"><input name="name" placeholder="اسم شخص جديد" required style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><input name="role" placeholder="وظيفته" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)"><button class="btn sm">إضافة</button></form>
       ${a.lock && !a.users.find((u) => u.id === 'owner').pinHash ? '<p class="sm down" style="margin-top:10px">حط رمز لأبوتميم أول، عشان ما تنقفل برا.</p>' : ''}
     </div>
